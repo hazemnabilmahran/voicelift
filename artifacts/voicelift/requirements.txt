@@ -1,0 +1,9 @@
+flask
+flask-cors
+demucs
+yt-dlp
+spotdl
+torch
+torchaudio
+pydub
+python-dotenv

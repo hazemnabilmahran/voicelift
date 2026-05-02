@@ -1,0 +1,21 @@
+kind = "web"
+previewPath = "/"
+title = "VoiceLift"
+version = "1.0.0"
+id = "artifacts/voicelift-web"
+router = "path"
+
+[[integratedSkills]]
+name = "react-vite"
+version = "1.0.0"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 5000
+
+[services.development]
+run = "python /home/runner/workspace/artifacts/voicelift/app.py"
+
+[services.env]
+PORT = "5000"

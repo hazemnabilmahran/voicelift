@@ -1,27 +1,45 @@
-# Workspace
+# VoiceLift
 
 ## Overview
 
-pnpm workspace monorepo using TypeScript. Each package manages its own dependencies.
+VoiceLift is a full web app for extracting vocals from YouTube, YouTube Music, and Spotify tracks. Users paste a link, pick songs, and download vocals-only MP3 files. The UI is inspired by the Seal app with a dark minimal card layout.
+
+## Architecture
+
+- **Frontend**: Vanilla HTML/CSS/JS served by Flask (`artifacts/voicelift/templates/index.html`)
+- **Backend**: Python Flask (`artifacts/voicelift/app.py`) registered at `/`
+- **Audio download**: yt-dlp (YouTube/YouTube Music), spotdl (Spotify)
+- **Vocal separation**: Demucs `htdemucs` model with `--two-stems=vocals`
+- **Audio conversion**: pydub (WAV → MP3 320k)
+- **Parallelism**: ThreadPoolExecutor (up to 3 concurrent jobs)
+
+## Key Files
+
+- `artifacts/voicelift/app.py` — Flask backend with all API routes
+- `artifacts/voicelift/templates/index.html` — Single-page frontend (Seal-inspired)
+- `artifacts/voicelift/requirements.txt` — Python dependencies
+- `artifacts/voicelift-web/.replit-artifact/artifact.toml` — Routing config (port 5000, path /)
+
+## API Endpoints
+
+- `POST /resolve` — Detect URL type, return track metadata
+- `POST /process` — Start vocal extraction jobs (returns job IDs)
+- `GET /status/<job_id>` — Poll job status (pending/downloading/processing/done/error)
+- `GET /download/<job_id>` — Stream the vocals MP3 file
 
 ## Stack
 
-- **Monorepo tool**: pnpm workspaces
-- **Node.js version**: 24
-- **Package manager**: pnpm
-- **TypeScript version**: 5.9
-- **API framework**: Express 5
-- **Database**: PostgreSQL + Drizzle ORM
-- **Validation**: Zod (`zod/v4`), `drizzle-zod`
-- **API codegen**: Orval (from OpenAPI spec)
-- **Build**: esbuild (CJS bundle)
+- **Language**: Python 3.11
+- **Framework**: Flask 3.x + Flask-CORS
+- **System deps**: ffmpeg (audio processing)
+- **ML**: torch (CPU), torchaudio, demucs (htdemucs model)
+- **Monorepo tool**: pnpm workspaces (Node.js)
 
-## Key Commands
+## Python Packages
 
-- `pnpm run typecheck` — full typecheck across all packages
-- `pnpm run build` — typecheck + build all packages
-- `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from OpenAPI spec
-- `pnpm --filter @workspace/db run push` — push DB schema changes (dev only)
-- `pnpm --filter @workspace/api-server run dev` — run API server locally
+Installed via uv into `.pythonlibs`:
+flask, flask-cors, yt-dlp, spotdl, pydub, torch (CPU), torchaudio, demucs, python-dotenv
 
-See the `pnpm-workspace` skill for workspace structure, TypeScript setup, and package details.
+## Workflow
+
+- `artifacts/voicelift-web: web` — Runs `python /home/runner/workspace/artifacts/voicelift/app.py` on port 5000

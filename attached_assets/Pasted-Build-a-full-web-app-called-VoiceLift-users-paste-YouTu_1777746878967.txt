@@ -1,0 +1,168 @@
+Build a full web app called "VoiceLift" — users paste YouTube / YouTube Music / 
+Spotify links (single songs or full playlists), pick which songs to process, 
+and download them with music removed (vocals only).
+
+Take UI/UX inspiration from the "Seal" app on GitHub 
+(https://github.com/JunkFood02/Seal) — especially how it displays 
+playlist items, download states per item, and the clean minimal card layout.
+
+═══════════════════════════════════════════════
+TECH STACK
+═══════════════════════════════════════════════
+Backend  : Python + Flask
+Separation: Demucs (htdemucs model, --two-stems=vocals)
+Downloads : yt-dlp (YouTube + YouTube Music) | spotdl (Spotify)
+Frontend  : Vanilla HTML + CSS + JS, single index.html
+No React, no heavy frameworks
+
+requirements.txt:
+  flask
+  flask-cors
+  demucs
+  yt-dlp
+  spotdl
+  torch
+  torchaudio
+  pydub
+  python-dotenv
+
+═══════════════════════════════════════════════
+BACKEND — app.py
+═══════════════════════════════════════════════
+
+── POST /resolve  ──────────────────────────────
+Body: { "url": "..." }
+
+Detect URL type:
+  - YouTube single video   → return 1 song (title, thumbnail, duration, yt_id)
+  - YouTube playlist       → return list of all songs using yt-dlp extract_info
+  - YouTube Music single   → same as YouTube
+  - YouTube Music playlist → same as YouTube playlist
+  - Spotify single track   → use spotdl metadata to return 1 song
+  - Spotify playlist/album → use spotdl to fetch all track metadata, return list
+
+Response format:
+{
+  "type": "single" | "playlist",
+  "playlist_name": "...",   // if playlist
+  "items": [
+    {
+      "id": "unique_id",
+      "title": "Song Title",
+      "artist": "Artist Name",
+      "duration": "3:45",
+      "thumbnail": "url",
+      "source": "youtube" | "spotify"
+    }
+  ]
+}
+
+── POST /process  ──────────────────────────────
+Body: { "items": [ { "id": "...", "url": "...", "source": "youtube|spotify" } ] }
+
+For each item:
+  1. Download audio using yt-dlp or spotdl into /tmp/input/<job_id>/
+  2. Run Demucs: demucs --two-stems=vocals -o /tmp/output/<job_id>/ <file>
+  3. The vocals stem file is the output
+  4. Convert to MP3 via pydub
+  5. Store result path, mark job as done
+
+Run all items in a ThreadPoolExecutor (parallel processing)
+Each item gets its own job_id (UUID)
+Return immediately with { "jobs": [ { "item_id": "...", "job_id": "..." } ] }
+
+── GET /status/<job_id>  ───────────────────────
+Returns:
+{
+  "status": "pending" | "downloading" | "processing" | "done" | "error",
+  "progress": 0-100,
+  "error": "message if error"
+}
+
+── GET /download/<job_id>  ─────────────────────
+Streams the vocals MP3 file as an attachment download
+Filename = original song title + " (vocals).mp3"
+Delete temp files after sending
+
+── Error handling  ──────────────────────────────
+- Invalid URL → 400 with clear message
+- Spotify DRM / unavailable → return error per item, don't crash whole batch
+- File too large (>100MB audio) → skip with error message
+- Always clean up /tmp files after done or error
+
+PORT = os.environ.get("PORT", 5000)
+Enable CORS for all routes
+
+═══════════════════════════════════════════════
+FRONTEND — index.html
+═══════════════════════════════════════════════
+
+Design language: inspired by Seal app — clean, minimal cards, 
+dark theme (#0f0f0f background), white text, accent color #22c55e (green).
+Font: "Inter" from Google Fonts. Smooth transitions everywhere.
+
+── SECTION 1: Input ────────────────────────────
+Large centered input field with placeholder:
+  "Paste a YouTube, YouTube Music, or Spotify link..."
+
+Supported icons shown below input (YouTube / YT Music / Spotify logos as SVG)
+
+"Load" button → calls POST /resolve → shows loading spinner
+
+── SECTION 2: Playlist View ────────────────────
+Appears after /resolve responds.
+
+If single song: show 1 card, pre-selected.
+
+If playlist: 
+  - Show playlist name + total count at top
+  - "Select All" / "Deselect All" buttons
+  - Scrollable list of song cards
+
+Each song card (like Seal UI):
+  ┌─────────────────────────────────────────────┐
+  │ [thumbnail]  Title                    [✓ checkbox] │
+  │              Artist · Duration               │
+  └─────────────────────────────────────────────┘
+
+Checkbox to include/exclude each song.
+
+"Remove Music from Selected (X songs)" button at bottom
+→ calls POST /process with selected items only
+
+── SECTION 3: Processing Queue ─────────────────
+Each selected song gets a progress card (like Seal download cards):
+
+  ┌─────────────────────────────────────────────┐
+  │ [thumbnail]  Song Title                      │
+  │              ████████░░░░  Downloading...    │
+  │                                              │
+  └─────────────────────────────────────────────┘
+
+States shown per card:
+  ⏳ Pending
+  ⬇️ Downloading audio...
+  🎛️ Removing music...
+  ✅ Done → show Download button
+  ❌ Error → show error message + Retry button
+
+Frontend polls GET /status/<job_id> every 2 seconds per card.
+When done: "Download Vocals" button appears on that card → hits /download/<job_id>
+
+── SECTION 4: Completed ────────────────────────
+When ALL selected songs are done:
+  "All done! X songs processed."
+  "Process another playlist" button → resets UI to Section 1
+
+═══════════════════════════════════════════════
+IMPORTANT RULES
+═══════════════════════════════════════════════
+- Demucs model: htdemucs (best quality)
+- --two-stems=vocals → gives vocals.wav + no_vocals.wav → we keep vocals.wav
+- For Spotify: spotdl downloads from YouTube under the hood, no DRM issues
+- All processing is async, never block the UI
+- Each job runs in its own thread
+- Clean all temp files after download or after 1 hour (use a cleanup thread)
+- Show helpful error if YouTube/Spotify is geo-blocked or unavailable
+- The app must run with: python app.py
+- Must work on Replit (read PORT from env)
