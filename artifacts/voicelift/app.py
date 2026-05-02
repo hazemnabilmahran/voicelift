@@ -268,9 +268,52 @@ def download_file(job_id):
         return "Not found", 404, {"Content-Type": "text/plain"}
 
     output_file = job["output_file"]
-    dl_name = f"{sanitize_filename(job.get('title', 'vocals'))}.mp3"
+    ext = job.get("file_ext", ".mp3")
+    mimetype = "audio/wav" if ext == ".wav" else "audio/mpeg"
+    dl_name = f"{sanitize_filename(job.get('title', 'vocals'))}{ext}"
 
-    return send_file(output_file, mimetype="audio/mpeg", as_attachment=True, download_name=dl_name)
+    return send_file(output_file, mimetype=mimetype, as_attachment=True, download_name=dl_name)
+
+
+@app.route("/upload", methods=["POST"])
+def upload_file_route():
+    f = request.files.get("file")
+    if not f:
+        return jsonify({"error": "No file provided"}), 400
+    filename = f.filename or "upload"
+    ext = Path(filename).suffix.lower()
+    if ext not in {".mp3", ".wav", ".m4a", ".ogg", ".flac"}:
+        return jsonify({"error": "Unsupported format. Use MP3, WAV, M4A, OGG, or FLAC."}), 400
+    item_id = str(uuid.uuid4())
+    upload_dir = INPUT_DIR / item_id
+    upload_dir.mkdir(parents=True, exist_ok=True)
+    save_path = upload_dir / f"upload{ext}"
+    f.save(str(save_path))
+    title = Path(filename).stem
+    return jsonify({
+        "type": "single",
+        "items": [{
+            "id": item_id,
+            "title": title,
+            "artist": "",
+            "duration": "",
+            "thumbnail": "",
+            "url": str(save_path),
+            "source": "local",
+        }],
+    })
+
+
+@app.route("/waveform/<job_id>", methods=["GET"])
+def get_waveform(job_id):
+    with jobs_lock:
+        job = jobs.get(job_id)
+    if not job or not job.get("waveform_file"):
+        return "Not found", 404
+    wf = job["waveform_file"]
+    if not Path(wf).exists():
+        return "Not found", 404
+    return send_file(wf, mimetype="image/png")
 
 
 # ─── Sequential Worker ────────────────────────────────────────
@@ -301,8 +344,17 @@ def process_item(job_id, item):
         url = item.get("url", "")
         source = item.get("source", "youtube")
         title = item.get("title", "vocals")
+        quality = item.get("quality", "320k")
 
-        if source == "spotify":
+        if source == "local":
+            src = Path(url)
+            if not src.exists():
+                raise Exception("Uploaded file not found on server")
+            dst = job_input_dir / src.name
+            shutil.copy2(str(src), str(dst))
+            audio_file = str(dst)
+            shutil.rmtree(str(src.parent), ignore_errors=True)
+        elif source == "spotify":
             audio_file = download_spotify(job_id, url, job_input_dir)
         else:
             audio_file = download_youtube(job_id, url, job_input_dir)
@@ -369,14 +421,20 @@ def process_item(job_id, item):
             _fetch_cover, item.get("thumbnail", "")
         )
 
-        # Direct ffmpeg call: streams WAV→MP3 without loading into Python RAM
-        subprocess.run(
-            ["ffmpeg", "-y", "-i", str(vocals_wav),
-             "-b:a", "320k", "-f", "mp3", str(mp3_path)],
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-            check=True,
-        )
+        # Direct ffmpeg call: WAV→MP3 or WAV→WAV copy based on quality
+        if quality == "wav":
+            output_path = job_output_dir / f"{safe_title}.wav"
+            shutil.copy2(str(vocals_wav), str(output_path))
+        else:
+            output_path = job_output_dir / f"{safe_title}.mp3"
+            bitrate = "128k" if quality == "128k" else "320k"
+            subprocess.run(
+                ["ffmpeg", "-y", "-i", str(vocals_wav),
+                 "-b:a", bitrate, "-f", "mp3", str(output_path)],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                check=True,
+            )
 
         # Delete the entire demucs working directory now that ffmpeg is done
         shutil.rmtree(str(demucs_out_dir), ignore_errors=True)
@@ -385,19 +443,37 @@ def process_item(job_id, item):
 
         # ── Stage 5: Embed metadata (cover art should be ready by now) ────────
         cover_data, cover_mime = thumb_future.result()
-        embed_metadata(
-            mp3_path,
-            title=item.get("title", ""),
-            artist=item.get("artist", ""),
-            album=item.get("album", ""),
-            cover_data=cover_data,
-            cover_mime=cover_mime,
-        )
+        if quality != "wav":
+            embed_metadata(
+                output_path,
+                title=item.get("title", ""),
+                artist=item.get("artist", ""),
+                album=item.get("album", ""),
+                cover_data=cover_data,
+                cover_mime=cover_mime,
+            )
+
+        # ── Stage 6: Generate waveform image ─────────────────────────────────
+        waveform_path = job_output_dir / f"{safe_title}_waveform.png"
+        try:
+            subprocess.run(
+                ["ffmpeg", "-y", "-i", str(output_path),
+                 "-filter_complex", "showwavespic=s=600x80:colors=#22c55e",
+                 "-frames:v", "1", str(waveform_path)],
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=30,
+            )
+            if not waveform_path.exists():
+                waveform_path = None
+        except Exception:
+            waveform_path = None
 
         elapsed = time.time() - started_at
         increment_stats(elapsed)
 
-        update_job(job_id, status="done", progress=100, output_file=str(mp3_path))
+        file_ext = ".wav" if quality == "wav" else ".mp3"
+        update_job(job_id, status="done", progress=100, output_file=str(output_path),
+                   waveform_file=str(waveform_path) if waveform_path else None,
+                   file_ext=file_ext)
 
         # Cleanup runs 120 s after job completes — fully independent of download
         def _deferred_cleanup(jid, out_dir):

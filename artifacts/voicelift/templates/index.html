@@ -206,6 +206,56 @@
     }
     .stat-label { font-size: 13px; color: var(--muted); margin-top: 4px; }
 
+    /* ─── LIGHT MODE ─────────────────────────── */
+    body.light-mode {
+      --bg: #f5f5f5; --surface: #ffffff; --surface2: #efefef;
+      --border: #ddd; --text: #111; --muted: #666;
+      --accent: #16a34a; --accent-dim: rgba(22,163,74,0.12);
+      --accent-hover: #15803d;
+    }
+    body.light-mode header { background: rgba(245,245,245,0.93); }
+
+    /* ─── THEME TOGGLE ───────────────────────── */
+    .theme-toggle {
+      margin-left: auto; background: none; border: 1px solid var(--border);
+      border-radius: 8px; padding: 5px 9px; font-size: 15px;
+      cursor: pointer; transition: border-color 0.2s, background 0.2s;
+      line-height: 1;
+    }
+    .theme-toggle:hover { background: var(--surface2); }
+
+    /* ─── UPLOAD ROW ─────────────────────────── */
+    .upload-row {
+      display: flex; align-items: center; gap: 10px;
+      margin-top: 10px;
+    }
+    .btn-upload {
+      font-size: 13px; font-weight: 600; cursor: pointer;
+      background: var(--surface2); border: 1px solid var(--border);
+      color: var(--text); border-radius: 8px; padding: 7px 14px;
+      transition: background 0.2s, border-color 0.2s; white-space: nowrap;
+    }
+    .btn-upload:hover { border-color: var(--accent); background: var(--accent-dim); }
+    .upload-hint { font-size: 12px; color: var(--muted); }
+
+    /* ─── QUALITY SELECTOR ───────────────────── */
+    .quality-row {
+      display: flex; align-items: center; gap: 12px;
+      flex-wrap: wrap; padding-top: 10px;
+      font-size: 13px; color: var(--muted);
+    }
+    .quality-row label {
+      display: flex; align-items: center; gap: 4px;
+      cursor: pointer; color: var(--text); font-size: 13px;
+    }
+    .quality-row input[type=radio] { accent-color: var(--accent); cursor: pointer; }
+
+    /* ─── WAVEFORM PREVIEW ───────────────────── */
+    .waveform-preview {
+      width: 100%; border-radius: 6px; margin: 6px 0 8px;
+      opacity: 0.85; display: none;
+    }
+
     /* ─── HISTORY SECTION ────────────────────── */
     .history-section {
       max-width: 780px; margin: 0 auto; padding: 0 24px 60px;
@@ -600,6 +650,7 @@
     <svg viewBox="0 0 24 24"><path d="M12 3a4 4 0 0 1 4 4v5a4 4 0 0 1-8 0V7a4 4 0 0 1 4-4zm-6.5 9a.5.5 0 0 1 .5.5 6 6 0 0 0 12 0 .5.5 0 0 1 1 0 7 7 0 0 1-6.5 6.97V21h2a.5.5 0 0 1 0 1h-5a.5.5 0 0 1 0-1h2v-1.53A7 7 0 0 1 5 12.5a.5.5 0 0 1 .5-.5z"/></svg>
   </div>
   <div class="logo-text">Voice<span>Lift</span></div>
+  <button class="theme-toggle" id="themeToggle" onclick="toggleTheme()" title="Toggle light/dark mode">🌙</button>
 </header>
 
 <!-- ═══════════════════════════════════════════
@@ -741,6 +792,12 @@
     </button>
   </div>
 
+  <div class="upload-row">
+    <label class="btn-upload" for="fileUpload">📂 Upload File</label>
+    <input type="file" id="fileUpload" accept=".mp3,.wav,.m4a,.ogg,.flac" style="display:none" onchange="handleFileUpload(this)">
+    <span class="upload-hint">MP3, WAV, M4A, OGG, FLAC — processed directly</span>
+  </div>
+
   <div class="supported-badges">
     <div class="badge">
       <svg viewBox="0 0 24 24" fill="#ff0000"><path d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.6 12 3.6 12 3.6s-7.5 0-9.4.5A3 3 0 0 0 .5 6.2 31.3 31.3 0 0 0 0 12a31.3 31.3 0 0 0 .5 5.8 3 3 0 0 0 2.1 2.1c1.9.5 9.4.5 9.4.5s7.5 0 9.4-.5a3 3 0 0 0 2.1-2.1A31.3 31.3 0 0 0 24 12a31.3 31.3 0 0 0-.5-5.8zM9.7 15.5V8.5l6.3 3.5-6.3 3.5z"/></svg>
@@ -769,6 +826,12 @@
       </div>
     </div>
     <div class="song-list" id="songList"></div>
+    <div class="quality-row">
+      <span>Output quality:</span>
+      <label><input type="radio" name="quality" value="128k"> 128k MP3</label>
+      <label><input type="radio" name="quality" value="320k" checked> 320k MP3</label>
+      <label><input type="radio" name="quality" value="wav"> WAV (lossless)</label>
+    </div>
     <div class="process-bar">
       <span class="process-count" id="processCount">0 songs selected</span>
       <button class="btn btn-primary" id="processBtn" onclick="showConfirmModal()" disabled>
@@ -913,6 +976,63 @@ function loadStats() {
   }
 }
 
+// ─── Theme ────────────────────────────────────────────────────
+function toggleTheme() {
+  const isLight = document.body.classList.toggle('light-mode');
+  localStorage.setItem('vl_theme', isLight ? 'light' : 'dark');
+  document.getElementById('themeToggle').textContent = isLight ? '☀️' : '🌙';
+}
+if (localStorage.getItem('vl_theme') === 'light') {
+  document.body.classList.add('light-mode');
+  document.getElementById('themeToggle').textContent = '☀️';
+}
+
+// ─── File upload ───────────────────────────────────────────────
+async function handleFileUpload(input) {
+  const file = input.files[0];
+  if (!file) return;
+  showError('');
+  const loadBtn = document.getElementById('loadBtn');
+  const loadSpinner = document.getElementById('loadSpinner');
+  const loadBtnText = document.getElementById('loadBtnText');
+  loadBtn.disabled = true;
+  loadSpinner.style.display = 'inline-block';
+  loadBtnText.textContent = 'Uploading…';
+  const form = new FormData();
+  form.append('file', file);
+  try {
+    const res = await fetch('/upload', { method: 'POST', body: form });
+    const data = await res.json();
+    if (!res.ok) { showError(data.error || 'Upload failed.'); return; }
+    resolvedItems = data.items;
+    renderSongList(data);
+    document.getElementById('playlistSection').classList.add('visible', 'fade-in-up');
+    document.getElementById('playlistSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  } catch (e) {
+    showError('Upload failed — network error.');
+  } finally {
+    loadBtn.disabled = false;
+    loadSpinner.style.display = 'none';
+    loadBtnText.textContent = 'Load';
+    input.value = '';
+  }
+}
+
+// ─── Browser Notifications ─────────────────────────────────────
+async function requestNotificationPermission() {
+  if ('Notification' in window && Notification.permission === 'default') {
+    await Notification.requestPermission();
+  }
+}
+function sendDoneNotification(title) {
+  if ('Notification' in window && Notification.permission === 'granted') {
+    new Notification('VoiceLift — Done!', {
+      body: `"${title}" vocals are ready to download.`,
+      silent: true,
+    });
+  }
+}
+
 // ─── Init ─────────────────────────────────────────────────────
 renderHistory();
 
@@ -1046,6 +1166,7 @@ function closeConfirmModal() {
 function startConfirmedProcess() {
   downloadsAllowed = true;
   closeConfirmModal();
+  requestNotificationPermission();
   processSelected();
 }
 
@@ -1057,7 +1178,7 @@ function downloadAll() {
   function next() {
     if (i >= doneJobs.length) return;
     const [jobId, { item }] = doneJobs[i++];
-    triggerDownload(jobId, item.title || 'vocals');
+    triggerDownload(jobId, item.title || 'vocals', item.quality === 'wav' ? '.wav' : '.mp3');
     setTimeout(next, 1500);
   }
   next();
@@ -1084,10 +1205,12 @@ async function processSelected() {
   document.getElementById('queueSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
 
   try {
+    const quality = document.querySelector('input[name="quality"]:checked')?.value || '320k';
+    const itemsWithQuality = selected.map(i => ({ ...i, quality }));
     const res = await fetch('/process', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ items: selected }),
+      body: JSON.stringify({ items: itemsWithQuality }),
     });
     const data = await res.json();
     if (!res.ok) { showError(data.error || 'Failed to start processing.'); return; }
@@ -1181,14 +1304,17 @@ function startPolling(jobId) {
 
         const rawTitle = item.title || 'vocals';
         const safeTitle = rawTitle.replace(/&/g,'&amp;').replace(/"/g,'&quot;');
+        const fileExt = item.quality === 'wav' ? '.wav' : '.mp3';
         const panelId   = 'remix-' + jobId;
         progressArea.innerHTML = `
           <div class="progress-label" style="color:var(--accent);margin-bottom:8px">✅ Vocals ready</div>
+          <img class="waveform-preview" id="wv-${jobId}" alt="Waveform">
           <div class="job-actions">
             <button class="btn btn-download"
               data-jobid="${jobId}"
               data-title="${safeTitle}"
-              onclick="triggerDownload(this.dataset.jobid, this.dataset.title)">⬇ Download</button>
+              data-ext="${fileExt}"
+              onclick="triggerDownload(this.dataset.jobid, this.dataset.title, this.dataset.ext)">⬇ Download</button>
             <button class="btn btn-remix" onclick="toggleRemixPanel('${panelId}')">🎛️ Remix</button>
           </div>
           <div class="remix-panel" id="${panelId}" style="display:none">
@@ -1208,10 +1334,18 @@ function startPolling(jobId) {
               onclick="downloadRemix('${jobId}','${safeTitle}')">⬇ Download Remix</button>
           </div>`;
 
+        const wvImg = document.getElementById('wv-' + jobId);
+        if (wvImg) {
+          const wvSrc = `/waveform/${jobId}?t=${Date.now()}`;
+          const probe = new Image();
+          probe.onload = () => { wvImg.src = wvSrc; wvImg.style.display = 'block'; };
+          probe.src = wvSrc;
+        }
         saveToHistory(item, jobId);
         incrementLocalStats();
         loadStats();
-        triggerDownload(jobId, rawTitle);
+        sendDoneNotification(rawTitle);
+        triggerDownload(jobId, rawTitle, fileExt);
         checkAllDone();
 
       } else if (status === 'error') {
@@ -1262,8 +1396,8 @@ function downloadRemix(jobId, title) {
   setTimeout(function() { try { document.body.removeChild(a); } catch(_){} }, 1000);
 }
 
-function triggerDownload(jobId, title) {
-  const filename = (title || 'vocals').replace(/[/\\:*?"<>|]/g, '_') + '.mp3';
+function triggerDownload(jobId, title, ext) {
+  const filename = (title || 'vocals').replace(/[/\\:*?"<>|]/g, '_') + (ext || '.mp3');
   const a = document.createElement('a');
   a.href = '/download/' + jobId + '?t=' + Date.now();
   a.download = filename;
