@@ -438,6 +438,13 @@
       border-radius: 8px; font-size: 13px;
     }
     .btn-retry:hover { background: var(--surface2); }
+    .btn-download {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: var(--accent); color: #000; font-weight: 600;
+      padding: 8px 18px; border-radius: 8px; font-size: 13px;
+      text-decoration: none; cursor: pointer; border: none;
+    }
+    .btn-download:hover { background: var(--accent-hover); }
     .error-message { font-size: 12px; color: #fca5a5; margin-top: 8px; line-height: 1.5; }
 
     /* ─── DONE SECTION ───────────────────────── */
@@ -974,16 +981,22 @@ function startPolling(jobId) {
         statusText.textContent = 'Removing music…';
       } else if (status === 'done') {
         iconEl.textContent = '✅';
-        statusText.textContent = 'Done — saved to your device';
+        statusText.textContent = 'Done — saving to your device…';
         dot.style.display = 'none';
         progressFill.style.width = '100%';
         card.classList.add('is-done');
         card.classList.remove('is-active');
 
-        progressArea.innerHTML = `<div class="progress-label" style="color:var(--accent)">✅ Vocals downloaded to your device</div>`;
+        const safeTitle = escHtml(item.title || 'vocals');
+        const dlUrl = `/download/${jobId}`;
+        progressArea.innerHTML = `
+          <div class="progress-label" style="color:var(--accent);margin-bottom:8px">✅ Vocals ready</div>
+          <div class="job-actions">
+            <a class="btn btn-download" href="${dlUrl}" download="${safeTitle}.mp3" type="audio/mpeg">⬇ Download</a>
+          </div>`;
 
-        // Auto-trigger download
-        triggerDownload(jobId);
+        // Auto-click a fresh <a> element every time — never reuse
+        triggerDownload(dlUrl, safeTitle + '.mp3');
 
         clearInterval(jobMap[jobId].interval);
         checkAllDone();
@@ -1011,31 +1024,25 @@ function startPolling(jobId) {
   jobMap[jobId].interval = setInterval(poll, 2000);
 }
 
-// Download queue — ensures browsers don't block sequential downloads
-const _dlQueue = [];
-let _dlBusy = false;
-
-function triggerDownload(jobId) {
-  _dlQueue.push(jobId);
-  _processDownloadQueue();
-}
-
-function _processDownloadQueue() {
-  if (_dlBusy || _dlQueue.length === 0) return;
-  _dlBusy = true;
-  const jobId = _dlQueue.shift();
-  // Use a hidden iframe — works reliably for sequential downloads
-  // without requiring a user gesture for each one.
-  const iframe = document.createElement('iframe');
-  iframe.style.cssText = 'display:none;width:0;height:0;border:0;position:absolute;';
-  iframe.src = `/download/${jobId}`;
-  document.body.appendChild(iframe);
-  // Allow enough time for the browser to start the download before next
-  setTimeout(() => {
-    document.body.removeChild(iframe);
-    _dlBusy = false;
-    _processDownloadQueue();
-  }, 3000);
+// ─── Download helper ─────────────────────────────────────────────────────────
+// Creates a FRESH <a> element every call — never reused across songs.
+// Falls back gracefully: the visible "⬇ Download" button on each card
+// serves as the manual fallback if the browser blocks the auto-click.
+function triggerDownload(url, filename) {
+  try {
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename || 'vocals.mp3';
+    a.type = 'audio/mpeg';
+    a.style.cssText = 'display:none;position:absolute;left:-9999px;';
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => {
+      try { document.body.removeChild(a); } catch (_) {}
+    }, 1000);
+  } catch (e) {
+    // Silent — user can always click the visible Download button
+  }
 }
 
 function checkAllDone() {
