@@ -987,12 +987,15 @@ function startPolling(jobId) {
         card.classList.add('is-done');
         card.classList.remove('is-active');
 
-        // Use raw title for filename — escHtml would corrupt it (e.g. & → &amp;)
+        // Store jobId + title as data attrs — avoids quote-collision in onclick
         const rawTitle = item.title || 'vocals';
         progressArea.innerHTML = `
           <div class="progress-label" style="color:var(--accent);margin-bottom:8px">✅ Vocals ready</div>
           <div class="job-actions">
-            <button class="btn btn-download" onclick="triggerDownload('${jobId}', ${JSON.stringify(rawTitle)})">⬇ Download</button>
+            <button class="btn btn-download"
+              data-jobid="${jobId}"
+              data-title="${rawTitle.replace(/&/g,'&amp;').replace(/"/g,'&quot;')}"
+              onclick="triggerDownload(this.dataset.jobid, this.dataset.title)">⬇ Download</button>
           </div>`;
 
         // Auto-trigger — fresh <a> every time, never reused
