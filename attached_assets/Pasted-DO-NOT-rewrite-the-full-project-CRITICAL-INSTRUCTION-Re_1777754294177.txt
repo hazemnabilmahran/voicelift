@@ -1,0 +1,71 @@
+DO NOT rewrite the full project.
+
+CRITICAL INSTRUCTION:
+Restore the ORIGINAL WORKING DOWNLOAD IMPLEMENTATION exactly as it was before recent changes.
+
+════════════════════════════════════
+1. ROLLBACK DOWNLOAD SYSTEM
+════════════════════════════════════
+
+- Revert /download endpoint to the last known working version
+- Revert frontend download trigger logic to the simplest stable version:
+
+  - create <a> tag
+  - set href = /download/<job_id>
+  - set download attribute
+  - click()
+  - remove element
+
+- Remove ANY of the following if they were recently added:
+  - queue-based download chaining
+  - retry logic for download
+  - delayed download triggers
+  - background download handlers
+  - "ready check" before download
+  - file cleanup timing tied to download
+
+KEEP DOWNLOAD SIMPLE AND DIRECT.
+
+════════════════════════════════════
+2. KEEP ALL NON-DOWNLOAD FEATURES
+════════════════════════════════════
+
+Do NOT change or break:
+- music removal logic (Demucs pipeline)
+- playlist handling
+- processing queue
+- UI design
+- progress system
+
+════════════════════════════════════
+3. ADD ONLY THIS FEATURE (SAFE)
+════════════════════════════════════
+
+Add "Download All Completed Songs" button ONLY.
+
+Rules:
+- Only appears when songs are DONE
+- Does NOT affect individual download system
+- Uses the SAME working download method (no new logic)
+
+When clicked:
+- triggers existing working download one-by-one
+- 1.5s delay between clicks only (frontend timing only, no backend changes)
+
+════════════════════════════════════
+4. IMPORTANT SAFETY RULE
+════════════════════════════════════
+
+The download system must remain:
+- stateless
+- direct
+- single-request per file
+- no dependency on queue state
+
+════════════════════════════════════
+GOAL
+════════════════════════════════════
+
+Bring back stable working downloads exactly as before,
+and only add a simple "Download All Completed Songs" UI feature
+without modifying backend download behavior.
