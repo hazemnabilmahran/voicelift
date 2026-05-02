@@ -418,9 +418,9 @@ def embed_metadata(mp3_path, title, artist, album, thumbnail_url):
                 req = urllib.request.Request(thumbnail_url, headers={"User-Agent": "Mozilla/5.0"})
                 with urllib.request.urlopen(req, timeout=10) as r:
                     cover_data = r.read()
-                mime = "image/jpeg"
-                if thumbnail_url.lower().endswith(".png"):
-                    mime = "image/png"
+                    # Use actual Content-Type from response — more reliable than URL extension
+                    ct = r.headers.get("Content-Type", "image/jpeg").split(";")[0].strip()
+                    mime = ct if ct.startswith("image/") else "image/jpeg"
                 tags["APIC"] = APIC(encoding=3, mime=mime, type=3, desc="Cover", data=cover_data)
             except Exception:
                 pass
