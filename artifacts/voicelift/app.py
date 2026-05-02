@@ -264,26 +264,18 @@ def download_file(job_id):
         job = jobs.get(job_id)
 
     if not job:
-        return "Job not found", 404, {"Content-Type": "text/plain"}
+        return "FILE_NOT_READY: job not found", 404, {"Content-Type": "text/plain"}
 
     output_file = job.get("output_file")
-    if not output_file or not Path(output_file).exists():
-        return "File not found", 404, {"Content-Type": "text/plain"}
+    p = Path(output_file) if output_file else None
+
+    if not output_file or not p.exists() or p.stat().st_size == 0:
+        return "FILE_NOT_READY: file missing or empty", 404, {"Content-Type": "text/plain"}
 
     title = job.get("title", "vocals")
-    safe_title = sanitize_filename(title)
-    dl_name = f"{safe_title}.mp3"
+    dl_name = f"{sanitize_filename(title)}.mp3"
 
     try:
-        def cleanup():
-            time.sleep(60)
-            shutil.rmtree(str(INPUT_DIR / job_id), ignore_errors=True)
-            shutil.rmtree(str(Path(output_file).parent), ignore_errors=True)
-            with jobs_lock:
-                jobs.pop(job_id, None)
-
-        threading.Thread(target=cleanup, daemon=True).start()
-
         response = send_file(
             output_file,
             mimetype="audio/mpeg",
@@ -407,6 +399,19 @@ def process_item(job_id, item):
         increment_stats(elapsed)
 
         update_job(job_id, status="done", progress=100, output_file=str(mp3_path))
+
+        # Cleanup runs 90 s after job completes — fully independent of download
+        def _deferred_cleanup(jid, out_dir):
+            time.sleep(90)
+            shutil.rmtree(str(out_dir), ignore_errors=True)
+            with jobs_lock:
+                jobs.pop(jid, None)
+
+        threading.Thread(
+            target=_deferred_cleanup,
+            args=(job_id, job_output_dir),
+            daemon=True,
+        ).start()
 
     except Exception as e:
         update_job(job_id, status="error", progress=0, error=str(e))

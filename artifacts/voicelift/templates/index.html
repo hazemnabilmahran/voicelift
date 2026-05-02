@@ -1132,9 +1132,8 @@ function startPolling(jobId) {
 function triggerDownload(jobId, title) {
   const filename = (title || 'vocals').replace(/[/\\:*?"<>|]/g, '_') + '.mp3';
   const a = document.createElement('a');
-  a.href = '/download/' + jobId;
+  a.href = '/download/' + jobId + '?t=' + Date.now();
   a.download = filename;
-  a.type = 'audio/mpeg';
   a.style.cssText = 'display:none;position:absolute;left:-9999px;';
   document.body.appendChild(a);
   a.click();
