@@ -301,6 +301,12 @@
       border-radius: 8px; padding: 6px 12px; cursor: pointer; transition: background 0.2s;
     }
     .btn-redownload:hover { background: rgba(74,222,128,0.12); }
+    .btn-yt {
+      flex-shrink: 0; font-size: 13px; font-weight: 600;
+      background: transparent; border: 1px solid #ff0000; color: #ff0000;
+      border-radius: 8px; padding: 6px 12px; cursor: pointer; transition: background 0.2s;
+    }
+    .btn-yt:hover { background: rgba(255,0,0,0.1); }
 
     /* ─── FEATURES GRID ──────────────────────── */
     .features-grid {
@@ -1316,6 +1322,7 @@ function startPolling(jobId) {
               data-ext="${fileExt}"
               onclick="triggerDownload(this.dataset.jobid, this.dataset.title, this.dataset.ext)">⬇ Download</button>
             <button class="btn btn-remix" onclick="toggleRemixPanel('${panelId}')">🎛️ Remix</button>
+            <button class="btn btn-yt" onclick="window.open('https://studio.youtube.com/','_blank')" title="Open YouTube Studio to upload the file">📤 Upload to YouTube</button>
           </div>
           <div class="remix-panel" id="${panelId}" style="display:none">
             <div class="remix-row">
