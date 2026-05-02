@@ -264,11 +264,11 @@ def download_file(job_id):
         job = jobs.get(job_id)
 
     if not job:
-        return jsonify({"error": "Job not found"}), 404
+        return "Job not found", 404, {"Content-Type": "text/plain"}
 
     output_file = job.get("output_file")
     if not output_file or not Path(output_file).exists():
-        return jsonify({"error": "File not found"}), 404
+        return "File not found", 404, {"Content-Type": "text/plain"}
 
     title = job.get("title", "vocals")
     safe_title = sanitize_filename(title)
@@ -276,7 +276,7 @@ def download_file(job_id):
 
     try:
         def cleanup():
-            time.sleep(30)
+            time.sleep(60)
             shutil.rmtree(str(INPUT_DIR / job_id), ignore_errors=True)
             shutil.rmtree(str(Path(output_file).parent), ignore_errors=True)
             with jobs_lock:
@@ -295,7 +295,7 @@ def download_file(job_id):
         response.headers["Content-Disposition"] = f'attachment; filename="{dl_name}"'
         return response
     except Exception as e:
-        return jsonify({"error": f"Failed to send file: {str(e)}"}), 500
+        return f"Failed to send file: {str(e)}", 500, {"Content-Type": "text/plain"}
 
 
 # ─── Sequential Worker ────────────────────────────────────────
