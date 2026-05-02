@@ -438,6 +438,40 @@
       border-radius: 8px; font-size: 13px;
     }
     .btn-retry:hover { background: var(--surface2); }
+
+    /* ─── Confirm Modal ───────────────────────── */
+    .modal-overlay {
+      display: none; position: fixed; inset: 0; z-index: 1000;
+      background: rgba(0,0,0,0.7); backdrop-filter: blur(4px);
+      align-items: center; justify-content: center;
+    }
+    .modal-overlay.open { display: flex; }
+    .modal-box {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 16px; padding: 36px 32px; max-width: 420px; width: 90%;
+      text-align: center; box-shadow: 0 24px 64px rgba(0,0,0,0.5);
+    }
+    .modal-box h3 { font-size: 20px; font-weight: 700; margin: 0 0 10px; }
+    .modal-box p  { font-size: 14px; color: var(--text-muted); line-height: 1.6; margin: 0 0 24px; }
+    .modal-actions { display: flex; gap: 12px; justify-content: center; }
+    .btn-cancel {
+      background: transparent; border: 1px solid var(--border);
+      color: var(--text); padding: 10px 22px; border-radius: 8px;
+      font-size: 14px; font-weight: 600; cursor: pointer;
+    }
+    .btn-cancel:hover { background: var(--surface2); }
+    .btn-start {
+      background: var(--accent); color: #000;
+      padding: 10px 28px; border-radius: 8px; border: none;
+      font-size: 14px; font-weight: 700; cursor: pointer;
+    }
+    .btn-start:hover { background: var(--accent-hover); }
+    .btn-download-all {
+      background: transparent; border: 1px solid var(--accent);
+      color: var(--accent); padding: 10px 24px; border-radius: 8px;
+      font-size: 14px; font-weight: 600; cursor: pointer; margin-top: 12px;
+    }
+    .btn-download-all:hover { background: rgba(74,222,128,0.1); }
     .btn-download {
       display: inline-flex; align-items: center; gap: 6px;
       background: var(--accent); color: #000; font-weight: 600;
@@ -673,7 +707,7 @@
     <div class="song-list" id="songList"></div>
     <div class="process-bar">
       <span class="process-count" id="processCount">0 songs selected</span>
-      <button class="btn btn-primary" id="processBtn" onclick="processSelected()" disabled>
+      <button class="btn btn-primary" id="processBtn" onclick="showConfirmModal()" disabled>
         Remove Music from Selected
       </button>
     </div>
@@ -693,9 +727,27 @@
     <h2 id="doneTitle">All Done!</h2>
     <p id="doneSubtitle"></p>
     <button class="btn btn-primary" onclick="resetApp()">Process Another</button>
+    <br>
+    <button class="btn-download-all" id="downloadAllBtn" onclick="downloadAll()" style="display:none">⬇ Download All</button>
   </div>
 
 </div><!-- #app -->
+
+<!-- Confirm-downloads modal — one user gesture unlocks all auto-downloads -->
+<div class="modal-overlay" id="confirmModal">
+  <div class="modal-box">
+    <h3>Allow Downloads?</h3>
+    <p>
+      Your songs will be processed one by one.<br>
+      Click <strong>Start Processing</strong> to begin —
+      this single click grants your browser permission to download each file automatically as it finishes.
+    </p>
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeConfirmModal()">Cancel</button>
+      <button class="btn-start" onclick="startConfirmedProcess()">Start Processing</button>
+    </div>
+  </div>
+</div>
 
 <footer>
   VoiceLift &mdash; Built for creators, podcasters, and music lovers.
@@ -886,6 +938,39 @@ function deselectAll() {
   updateProcessBtn();
 }
 
+// ─── Confirm Modal ────────────────────────────────────────────
+let downloadsAllowed = false;
+
+function showConfirmModal() {
+  const selected = resolvedItems.filter(i => selectedIds.has(i.id));
+  if (!selected.length) return;
+  document.getElementById('confirmModal').classList.add('open');
+}
+
+function closeConfirmModal() {
+  document.getElementById('confirmModal').classList.remove('open');
+}
+
+function startConfirmedProcess() {
+  downloadsAllowed = true;
+  closeConfirmModal();
+  processSelected();
+}
+
+// ─── Download All (queued, 1.5 s between each) ────────────────
+function downloadAll() {
+  const doneJobs = Object.entries(jobMap)
+    .filter(([, j]) => j.card.classList.contains('is-done'));
+  let i = 0;
+  function next() {
+    if (i >= doneJobs.length) return;
+    const [jobId, { item }] = doneJobs[i++];
+    triggerDownload(jobId, item.title || 'vocals');
+    setTimeout(next, 1500);
+  }
+  next();
+}
+
 // ─── Section 3: Queue ─────────────────────────────────────────
 async function processSelected() {
   const selected = resolvedItems.filter(i => selectedIds.has(i.id));
@@ -1054,7 +1139,13 @@ function checkAllDone() {
   const doneCount = all.filter(j => j.card.classList.contains('is-done')).length;
   document.getElementById('doneTitle').textContent = `All Done! 🎉`;
   document.getElementById('doneSubtitle').textContent =
-    `${doneCount} vocal track${doneCount !== 1 ? 's' : ''} saved to your device.`;
+    `${doneCount} vocal track${doneCount !== 1 ? 's' : ''} ready.`;
+
+  // Show Download All if there are multiple completed tracks
+  if (doneCount > 1) {
+    document.getElementById('downloadAllBtn').style.display = 'inline-block';
+  }
+
   const ds = document.getElementById('doneSection');
   ds.classList.add('visible', 'fade-in-up');
   ds.scrollIntoView({ behavior: 'smooth', block: 'start' });
