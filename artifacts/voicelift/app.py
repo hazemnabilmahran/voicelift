@@ -2,6 +2,7 @@ import os
 import uuid
 import json
 import threading
+import concurrent.futures
 import time
 import subprocess
 import shutil
@@ -353,28 +354,39 @@ def process_item(job_id, item):
         if not vocals_wav:
             raise Exception("Vocals file not found after processing")
 
-        # ── Stage 4: Convert to MP3, then free WAV immediately ─
+        # ── Stage 4: Convert WAV→MP3 (ffmpeg direct) + fetch cover art in parallel ─
         safe_title = sanitize_filename(title)
         mp3_path = job_output_dir / f"{safe_title}.mp3"
 
-        from pydub import AudioSegment
-        audio = AudioSegment.from_wav(str(vocals_wav))
-        audio.export(str(mp3_path), format="mp3", bitrate="320k")
-        del audio   # release pydub buffer immediately
+        # Kick off thumbnail download in a background thread so it overlaps
+        # with the ffmpeg conversion — both finish around the same time.
+        thumb_future = concurrent.futures.ThreadPoolExecutor(max_workers=1).submit(
+            _fetch_cover, item.get("thumbnail", "")
+        )
 
-        # Delete the entire demucs working directory (vocals.wav, no_vocals.wav,
-        # model cache temps) — only the final MP3 stays on disk
+        # Direct ffmpeg call: streams WAV→MP3 without loading into Python RAM
+        subprocess.run(
+            ["ffmpeg", "-y", "-i", str(vocals_wav),
+             "-b:a", "320k", "-f", "mp3", str(mp3_path)],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            check=True,
+        )
+
+        # Delete the entire demucs working directory now that ffmpeg is done
         shutil.rmtree(str(demucs_out_dir), ignore_errors=True)
 
         update_job(job_id, progress=92)
 
-        # ── Stage 5: Embed metadata ────────────────────────────
+        # ── Stage 5: Embed metadata (cover art should be ready by now) ────────
+        cover_data, cover_mime = thumb_future.result()
         embed_metadata(
             mp3_path,
             title=item.get("title", ""),
             artist=item.get("artist", ""),
             album=item.get("album", ""),
-            thumbnail_url=item.get("thumbnail", ""),
+            cover_data=cover_data,
+            cover_mime=cover_mime,
         )
 
         elapsed = time.time() - started_at
@@ -400,8 +412,23 @@ def process_item(job_id, item):
         shutil.rmtree(str(job_input_dir), ignore_errors=True)
         shutil.rmtree(str(job_output_dir), ignore_errors=True)
 
-def embed_metadata(mp3_path, title, artist, album, thumbnail_url):
-    """Write ID3 tags and embed cover art into the MP3."""
+def _fetch_cover(thumbnail_url):
+    """Fetch cover art bytes + MIME type. Returns (data, mime) or (None, None)."""
+    if not thumbnail_url:
+        return None, None
+    try:
+        req = urllib.request.Request(thumbnail_url, headers={"User-Agent": "Mozilla/5.0"})
+        with urllib.request.urlopen(req, timeout=10) as r:
+            data = r.read()
+            ct = r.headers.get("Content-Type", "image/jpeg").split(";")[0].strip()
+            mime = ct if ct.startswith("image/") else "image/jpeg"
+            return data, mime
+    except Exception:
+        return None, None
+
+
+def embed_metadata(mp3_path, title, artist, album, cover_data=None, cover_mime=None):
+    """Write ID3 tags and embed pre-fetched cover art into the MP3."""
     try:
         try:
             tags = ID3(str(mp3_path))
@@ -413,17 +440,14 @@ def embed_metadata(mp3_path, title, artist, album, thumbnail_url):
             tags["TPE1"] = TPE1(encoding=3, text=artist)
         if album:
             tags["TALB"] = TALB(encoding=3, text=album)
-        if thumbnail_url:
-            try:
-                req = urllib.request.Request(thumbnail_url, headers={"User-Agent": "Mozilla/5.0"})
-                with urllib.request.urlopen(req, timeout=10) as r:
-                    cover_data = r.read()
-                    # Use actual Content-Type from response — more reliable than URL extension
-                    ct = r.headers.get("Content-Type", "image/jpeg").split(";")[0].strip()
-                    mime = ct if ct.startswith("image/") else "image/jpeg"
-                tags["APIC"] = APIC(encoding=3, mime=mime, type=3, desc="Cover", data=cover_data)
-            except Exception:
-                pass
+        if cover_data:
+            tags["APIC"] = APIC(
+                encoding=3,
+                mime=cover_mime or "image/jpeg",
+                type=3,
+                desc="Cover",
+                data=cover_data,
+            )
         tags.save(str(mp3_path))
     except Exception:
         pass  # Never fail the job over metadata
