@@ -352,10 +352,6 @@ def process_item(job_id, item):
             text=True,
         )
 
-        # Free the input file from disk the moment Demucs has started
-        # (Demucs has already loaded it; nothing else needs it)
-        shutil.rmtree(str(job_input_dir), ignore_errors=True)
-
         update_job(job_id, progress=45)
 
         stderr_tail = []
@@ -365,6 +361,10 @@ def process_item(job_id, item):
                 stderr_tail.pop(0)
 
         proc.wait(timeout=1200)
+
+        # Delete input only AFTER Demucs has finished reading it
+        shutil.rmtree(str(job_input_dir), ignore_errors=True)
+
         if proc.returncode != 0:
             raise Exception(f"Separation failed: {''.join(stderr_tail[-20:])[-600:]}")
 
