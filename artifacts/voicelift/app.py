@@ -472,14 +472,101 @@ def download_youtube(job_id, url, output_dir):
     return None
 
 def download_spotify(job_id, url, output_dir):
+    # spotdl v4: "download" subcommand, mp3 format is most reliable
     subprocess.run(
-        ["spotdl", "--output", str(output_dir), "--format", "wav", url],
-        capture_output=True, text=True, timeout=300,
+        ["spotdl", "download", url, "--output", str(output_dir), "--format", "mp3"],
+        capture_output=True, text=True, timeout=600,
     )
-    for f in output_dir.iterdir():
-        if f.suffix.lower() in (".wav", ".mp3"):
-            return str(f)
-    return None
+    # Pick the most-recently-modified audio file in the directory
+    audio_exts = {".mp3", ".wav", ".m4a", ".ogg", ".opus", ".webm"}
+    candidates = sorted(
+        (f for f in output_dir.iterdir() if f.suffix.lower() in audio_exts),
+        key=lambda p: p.stat().st_mtime,
+        reverse=True,
+    )
+    return str(candidates[0]) if candidates else None
+
+
+# ─── Remix endpoint ───────────────────────────────────────────
+def _build_atempo_chain(tempo):
+    """Split a tempo value into a chain of atempo filters (each must be 0.5–2.0)."""
+    filters = []
+    while tempo > 2.0 + 1e-6:
+        filters.append("atempo=2.0")
+        tempo /= 2.0
+    while tempo < 0.5 - 1e-6:
+        filters.append("atempo=0.5")
+        tempo *= 2.0
+    if abs(tempo - 1.0) > 0.001:
+        filters.append(f"atempo={tempo:.6f}")
+    return filters
+
+@app.route("/remix/<job_id>", methods=["GET"])
+def remix_file(job_id):
+    with jobs_lock:
+        job = jobs.get(job_id)
+
+    if not job or not job.get("output_file"):
+        return "Not found", 404, {"Content-Type": "text/plain"}
+
+    original = Path(job["output_file"])
+    if not original.exists():
+        return "Original file no longer available", 404, {"Content-Type": "text/plain"}
+
+    try:
+        speed = float(request.args.get("speed", 1.0))
+        pitch = int(request.args.get("pitch", 0))
+    except (ValueError, TypeError):
+        return "Invalid parameters", 400, {"Content-Type": "text/plain"}
+
+    speed = max(0.5, min(2.0, round(speed, 4)))
+    pitch = max(-6, min(6, pitch))
+
+    dl_name = f"{sanitize_filename(job.get('title', 'vocals'))} (remix).mp3"
+
+    # No changes → send original directly
+    if speed == 1.0 and pitch == 0:
+        return send_file(str(original), mimetype="audio/mpeg",
+                         as_attachment=True, download_name=dl_name)
+
+    # Build filter chain
+    filters = []
+    if pitch != 0:
+        factor = 2 ** (pitch / 12)
+        filters.append(f"asetrate=44100*{factor:.6f}")
+        combined_tempo = speed / factor   # asetrate shifts speed too; compensate
+    else:
+        combined_tempo = speed
+
+    filters.extend(_build_atempo_chain(combined_tempo))
+    if not filters:
+        filters = ["anull"]
+
+    remix_path = Path(f"/tmp/voicelift/remix_{job_id}_{uuid.uuid4().hex[:8]}.mp3")
+    remix_path.parent.mkdir(parents=True, exist_ok=True)
+
+    try:
+        subprocess.run(
+            ["ffmpeg", "-y", "-i", str(original),
+             "-filter:a", ",".join(filters),
+             "-b:a", "320k", "-f", "mp3", str(remix_path)],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            check=True, timeout=120,
+        )
+    except subprocess.CalledProcessError:
+        return "Remix processing failed", 500, {"Content-Type": "text/plain"}
+
+    def _del_remix():
+        time.sleep(60)
+        try:
+            remix_path.unlink(missing_ok=True)
+        except Exception:
+            pass
+
+    threading.Thread(target=_del_remix, daemon=True).start()
+
+    return send_file(str(remix_path), mimetype="audio/mpeg",
+                     as_attachment=True, download_name=dl_name)
 
 
 # ─── Cleanup thread ───────────────────────────────────────────

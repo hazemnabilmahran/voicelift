@@ -479,6 +479,24 @@
       text-decoration: none; cursor: pointer; border: none;
     }
     .btn-download:hover { background: var(--accent-hover); }
+    .btn-remix {
+      background: transparent; border: 1px solid var(--border);
+      color: var(--text); padding: 8px 16px; border-radius: 8px;
+      font-size: 13px; cursor: pointer; font-weight: 500;
+    }
+    .btn-remix:hover { background: var(--surface2); }
+    .remix-panel {
+      margin-top: 12px; padding: 14px 12px; background: var(--surface2);
+      border-radius: 10px; border: 1px solid var(--border);
+    }
+    .remix-row {
+      display: flex; align-items: center; gap: 10px; margin-bottom: 10px;
+    }
+    .remix-row label {
+      font-size: 12px; color: var(--text-muted); min-width: 90px; flex-shrink: 0;
+    }
+    .remix-row input[type=range] { flex: 1; accent-color: var(--accent); cursor: pointer; }
+    .remix-val { font-size: 12px; color: var(--accent); min-width: 44px; text-align: right; }
     .error-message { font-size: 12px; color: #fca5a5; margin-top: 8px; line-height: 1.5; }
 
     /* ─── DONE SECTION ───────────────────────── */
@@ -1088,13 +1106,32 @@ function startPolling(jobId) {
         card.classList.remove('is-active');
 
         const rawTitle = item.title || 'vocals';
+        const safeTitle = rawTitle.replace(/&/g,'&amp;').replace(/"/g,'&quot;');
+        const panelId   = 'remix-' + jobId;
         progressArea.innerHTML = `
           <div class="progress-label" style="color:var(--accent);margin-bottom:8px">✅ Vocals ready</div>
           <div class="job-actions">
             <button class="btn btn-download"
               data-jobid="${jobId}"
-              data-title="${rawTitle.replace(/&/g,'&amp;').replace(/"/g,'&quot;')}"
+              data-title="${safeTitle}"
               onclick="triggerDownload(this.dataset.jobid, this.dataset.title)">⬇ Download</button>
+            <button class="btn btn-remix" onclick="toggleRemixPanel('${panelId}')">🎛️ Remix</button>
+          </div>
+          <div class="remix-panel" id="${panelId}" style="display:none">
+            <div class="remix-row">
+              <label>Speed <span class="remix-val" id="sv-${jobId}">1.00x</span></label>
+              <input type="range" min="0.5" max="2" step="0.05" value="1"
+                id="spd-${jobId}"
+                oninput="document.getElementById('sv-${jobId}').textContent=parseFloat(this.value).toFixed(2)+'x'">
+            </div>
+            <div class="remix-row">
+              <label>Pitch <span class="remix-val" id="pv-${jobId}">0 st</span></label>
+              <input type="range" min="-6" max="6" step="1" value="0"
+                id="pit-${jobId}"
+                oninput="document.getElementById('pv-${jobId}').textContent=(this.value>0?'+':'')+this.value+' st'">
+            </div>
+            <button class="btn btn-download" style="width:100%;margin-top:6px;justify-content:center"
+              onclick="downloadRemix('${jobId}','${safeTitle}')">⬇ Download Remix</button>
           </div>`;
 
         triggerDownload(jobId, rawTitle);
@@ -1129,6 +1166,25 @@ function startPolling(jobId) {
 // Always creates a BRAND NEW <a> — never reused across songs.
 // Called automatically when a song finishes, and again if the user clicks
 // the "⬇ Download" button on the card (which serves as a manual fallback).
+// ─── Remix helpers ────────────────────────────────────────────
+function toggleRemixPanel(panelId) {
+  const p = document.getElementById(panelId);
+  if (p) p.style.display = p.style.display === 'none' ? 'block' : 'none';
+}
+
+function downloadRemix(jobId, title) {
+  const speed = document.getElementById('spd-' + jobId)?.value ?? 1.0;
+  const pitch = document.getElementById('pit-' + jobId)?.value ?? 0;
+  const filename = (title || 'remix').replace(/[/\\:*?"<>|]/g, '_') + ' (remix).mp3';
+  const a = document.createElement('a');
+  a.href = '/remix/' + jobId + '?speed=' + speed + '&pitch=' + pitch + '&t=' + Date.now();
+  a.download = filename;
+  a.style.cssText = 'display:none;position:absolute;left:-9999px;';
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(function() { try { document.body.removeChild(a); } catch(_){} }, 1000);
+}
+
 function triggerDownload(jobId, title) {
   const filename = (title || 'vocals').replace(/[/\\:*?"<>|]/g, '_') + '.mp3';
   const a = document.createElement('a');
