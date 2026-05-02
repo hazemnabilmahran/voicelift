@@ -1,0 +1,80 @@
+Make these two changes to the VoiceLift app:
+
+════════════════════════════════════════
+CHANGE 1 — Process songs one by one (queue system)
+════════════════════════════════════════
+
+Currently songs process in parallel — change this to strict sequential processing:
+
+1. Take the first song in the queue
+2. Download it
+3. Run Demucs on it (remove music, keep vocals only)
+4. Immediately trigger browser download of the vocals MP3 to the user's device
+5. Delete ALL temp files for that song (original + demucs output)
+6. Move to the next song in the queue
+7. Repeat until all selected songs are done
+
+Rules:
+- Only ONE song processing at a time (no ThreadPoolExecutor, use a single Queue)
+- After Demucs finishes, auto-trigger the file download in the browser instantly
+- Delete temp files immediately after the download is sent — don't wait
+- The UI shows which song is currently being processed and which are waiting
+- Each card in the queue shows one of these states:
+    ⏳ Waiting
+    ⬇️  Downloading audio...
+    🎛️  Removing music...
+    ✅ Done — saved to your device
+    ❌ Error (with Retry button)
+- When all songs are done show: "All X songs processed successfully ✅"
+
+════════════════════════════════════════
+CHANGE 2 — Make the landing page feel alive
+════════════════════════════════════════
+
+Add these sections to the landing page ABOVE the input field:
+
+── Hero Section ──────────────────────────────
+- Big animated waveform (CSS only, no libraries)
+  Two versions side by side:
+  Left: colorful chaotic waveform (represents music)
+  Right: clean calm waveform (represents vocals only)
+  Arrow between them with label "VoiceLift"
+- Headline: "Music Out. Voice In."
+- Subheadline: "Remove background music from any song on YouTube or Spotify — instantly."
+- One CTA button: "Try it now →" scrolls down to the input
+
+── How It Works (3 steps) ───────────────────
+Step 1: Paste a YouTube or Spotify link
+Step 2: Pick the songs you want
+Step 3: Download vocals, music-free
+
+Each step has a simple icon and a one-line description.
+Animate them in on scroll (use IntersectionObserver, no libraries).
+
+── Stats Bar ─────────────────────────────────
+Show 3 live-updating counters (store counts in a simple JSON file on the server):
+  🎵 Songs Processed: [number] — increments every time a song finishes
+  ⏱️  Average Processing Time: [X min] — calculated from real jobs
+  🌍 Works With: YouTube · YouTube Music · Spotify
+
+The numbers animate up (count-up effect) when they enter the viewport.
+
+── Features Grid (2x2) ───────────────────────
+Card 1: 🎤 Vocals Only — Crystal clear voice, zero music
+Card 2: 📋 Full Playlists — Paste a playlist, pick your songs
+Card 3: ⚡ One by One — Each song downloads the moment it's ready
+Card 4: 🗑️  Zero Storage — Files deleted instantly after download
+
+── Footer ────────────────────────────────────
+"VoiceLift — Built for creators, podcasters, and music lovers."
+Keep it minimal.
+
+════════════════════════════════════════
+DESIGN RULES (keep consistent with existing dark theme)
+════════════════════════════════════════
+- Background: #0f0f0f
+- Accent: #22c55e (green)
+- Font: Inter
+- All animations: CSS only, no external JS libraries
+- Smooth scroll between sections
+- Mobile responsive

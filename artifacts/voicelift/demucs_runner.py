@@ -17,8 +17,6 @@ def _sf_save(path, waveform, sample_rate, *args, **kwargs):
 
 
 torchaudio.save = _sf_save
-import torchaudio.backend.common
-torchaudio.backend.common.AudioMetaData  # keep imports alive
 
 from demucs.__main__ import main
 

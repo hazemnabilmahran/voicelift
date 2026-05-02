@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>VoiceLift — Vocal Extractor</title>
+  <title>VoiceLift — Music Out. Voice In.</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -18,10 +18,9 @@
       --text: #f0f0f0;
       --muted: #888;
       --accent: #22c55e;
-      --accent-dim: rgba(34,197,94,0.15);
+      --accent-dim: rgba(34,197,94,0.12);
       --accent-hover: #16a34a;
       --error: #ef4444;
-      --warning: #f59e0b;
       --radius: 12px;
     }
 
@@ -32,57 +31,234 @@
       background: var(--bg);
       color: var(--text);
       min-height: 100vh;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
     }
 
     /* ─── Header ─────────────────────────────── */
     header {
+      position: sticky; top: 0; z-index: 100;
       width: 100%;
-      padding: 20px 24px;
-      display: flex;
-      align-items: center;
-      gap: 10px;
+      padding: 16px 32px;
+      display: flex; align-items: center; gap: 10px;
       border-bottom: 1px solid var(--border);
+      background: rgba(15,15,15,0.92);
+      backdrop-filter: blur(12px);
     }
     .logo-icon {
-      width: 32px; height: 32px;
+      width: 30px; height: 30px;
       background: var(--accent);
       border-radius: 8px;
       display: flex; align-items: center; justify-content: center;
     }
-    .logo-icon svg { width: 18px; height: 18px; fill: #000; }
-    .logo-text { font-weight: 700; font-size: 18px; letter-spacing: -0.5px; }
+    .logo-icon svg { width: 16px; height: 16px; fill: #000; }
+    .logo-text { font-weight: 700; font-size: 17px; letter-spacing: -0.5px; }
     .logo-text span { color: var(--accent); }
 
-    /* ─── Main container ─────────────────────── */
-    main {
-      width: 100%;
-      max-width: 720px;
-      padding: 48px 24px 80px;
-      flex: 1;
+    /* ─── HERO SECTION ───────────────────────── */
+    .hero {
+      min-height: 88vh;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      padding: 64px 24px 48px;
+      text-align: center;
+      position: relative;
+      overflow: hidden;
+    }
+    .hero::before {
+      content: '';
+      position: absolute; inset: 0;
+      background: radial-gradient(ellipse 70% 50% at 50% 30%, rgba(34,197,94,0.07) 0%, transparent 70%);
+      pointer-events: none;
     }
 
-    /* ─── Section 1: Input ───────────────────── */
-    .input-section { text-align: center; }
-    .input-section h1 {
-      font-size: 36px;
-      font-weight: 700;
-      letter-spacing: -1px;
-      margin-bottom: 8px;
+    /* Waveform visualizer */
+    .waveform-container {
+      display: flex; align-items: center; gap: 24px;
+      margin-bottom: 48px;
     }
-    .input-section h1 span { color: var(--accent); }
-    .input-section p {
+    .waveform-box {
+      display: flex; align-items: center; gap: 3px;
+      height: 56px;
+    }
+    .waveform-box .bar {
+      width: 4px;
+      border-radius: 2px;
+      animation: wave var(--dur, 1.2s) ease-in-out infinite;
+      animation-delay: var(--delay, 0s);
+    }
+    /* Chaotic music waveform — colorful */
+    .waveform-music .bar { background: linear-gradient(to top, #ef4444, #f59e0b, #8b5cf6); }
+    /* Calm vocals waveform — pure green */
+    .waveform-vocals .bar { background: var(--accent); }
+
+    @keyframes wave {
+      0%, 100% { transform: scaleY(var(--min, 0.3)); }
+      50%       { transform: scaleY(var(--max, 1)); }
+    }
+
+    .waveform-arrow {
+      display: flex; flex-direction: column; align-items: center; gap: 6px;
+      flex-shrink: 0;
+    }
+    .waveform-arrow-line {
+      display: flex; align-items: center; gap: 4px;
+      color: var(--accent); font-size: 20px;
+    }
+    .waveform-arrow span {
+      font-size: 10px; font-weight: 700; letter-spacing: 1px;
+      color: var(--accent); text-transform: uppercase;
+    }
+
+    .hero h1 {
+      font-size: clamp(40px, 6vw, 72px);
+      font-weight: 800;
+      letter-spacing: -2px;
+      line-height: 1.05;
+      margin-bottom: 20px;
+    }
+    .hero h1 .green { color: var(--accent); }
+    .hero p {
+      font-size: clamp(16px, 2vw, 19px);
       color: var(--muted);
-      font-size: 15px;
-      margin-bottom: 32px;
+      max-width: 520px;
+      line-height: 1.6;
+      margin-bottom: 36px;
     }
+    .hero-cta {
+      display: inline-flex; align-items: center; gap: 8px;
+      background: var(--accent);
+      color: #000;
+      font-weight: 700;
+      font-size: 16px;
+      padding: 14px 32px;
+      border-radius: 100px;
+      text-decoration: none;
+      transition: background 0.2s, transform 0.1s;
+    }
+    .hero-cta:hover { background: var(--accent-hover); transform: translateY(-1px); }
+
+    /* ─── HOW IT WORKS ───────────────────────── */
+    .section {
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 80px 24px;
+    }
+    .section-label {
+      font-size: 12px; font-weight: 700;
+      letter-spacing: 2px; text-transform: uppercase;
+      color: var(--accent); margin-bottom: 12px;
+    }
+    .section-title {
+      font-size: clamp(28px, 4vw, 40px);
+      font-weight: 700; letter-spacing: -1px;
+      margin-bottom: 48px;
+    }
+
+    .steps {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 24px;
+    }
+    .step {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 28px 24px;
+      opacity: 0;
+      transform: translateY(24px);
+      transition: opacity 0.5s ease, transform 0.5s ease;
+    }
+    .step.visible { opacity: 1; transform: none; }
+    .step-num {
+      width: 36px; height: 36px;
+      background: var(--accent-dim);
+      border: 1px solid rgba(34,197,94,0.3);
+      border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 14px; font-weight: 700; color: var(--accent);
+      margin-bottom: 16px;
+    }
+    .step-icon { font-size: 22px; margin-bottom: 12px; }
+    .step h3 { font-size: 15px; font-weight: 600; margin-bottom: 6px; }
+    .step p { font-size: 13px; color: var(--muted); line-height: 1.5; }
+
+    /* ─── STATS BAR ──────────────────────────── */
+    .stats-bar {
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+    }
+    .stats-inner {
+      max-width: 900px; margin: 0 auto;
+      padding: 40px 24px;
+      display: flex; justify-content: space-around;
+      flex-wrap: wrap; gap: 32px;
+    }
+    .stat-item {
+      text-align: center;
+      opacity: 0; transform: translateY(16px);
+      transition: opacity 0.5s ease, transform 0.5s ease;
+    }
+    .stat-item.visible { opacity: 1; transform: none; }
+    .stat-value {
+      font-size: clamp(32px, 5vw, 48px);
+      font-weight: 800; letter-spacing: -1px;
+      color: var(--accent);
+    }
+    .stat-label { font-size: 13px; color: var(--muted); margin-top: 4px; }
+
+    /* ─── FEATURES GRID ──────────────────────── */
+    .features-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 16px;
+    }
+    .feature-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+      opacity: 0; transform: translateY(20px);
+      transition: opacity 0.4s ease, transform 0.4s ease, border-color 0.2s;
+    }
+    .feature-card.visible { opacity: 1; transform: none; }
+    .feature-card:hover { border-color: rgba(34,197,94,0.3); }
+    .feature-icon { font-size: 28px; margin-bottom: 12px; }
+    .feature-card h3 { font-size: 14px; font-weight: 600; margin-bottom: 6px; }
+    .feature-card p { font-size: 13px; color: var(--muted); line-height: 1.5; }
+
+    /* ─── DIVIDER ────────────────────────────── */
+    .divider {
+      max-width: 900px; margin: 0 auto;
+      height: 1px; background: var(--border);
+    }
+
+    /* ─── INPUT SECTION ──────────────────────── */
+    #app {
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 80px 24px;
+    }
+    .app-section-title {
+      font-size: 28px; font-weight: 700; letter-spacing: -0.5px;
+      margin-bottom: 8px; text-align: center;
+    }
+    .app-section-sub {
+      font-size: 14px; color: var(--muted); margin-bottom: 32px; text-align: center;
+    }
+
+    .error-banner {
+      display: none; align-items: center; gap: 10px;
+      background: rgba(239,68,68,0.12);
+      border: 1px solid rgba(239,68,68,0.3);
+      border-radius: var(--radius);
+      padding: 12px 16px;
+      font-size: 14px; color: #fca5a5;
+      margin-bottom: 20px;
+    }
+    .error-banner.visible { display: flex; }
 
     .url-input-wrapper {
-      display: flex;
-      gap: 10px;
-      margin-bottom: 20px;
+      display: flex; gap: 10px; margin-bottom: 20px;
     }
     .url-input {
       flex: 1;
@@ -103,43 +279,25 @@
       display: inline-flex; align-items: center; justify-content: center; gap: 8px;
       padding: 14px 24px;
       border-radius: var(--radius);
-      font-size: 14px;
-      font-weight: 600;
+      font-size: 14px; font-weight: 600;
       font-family: 'Inter', sans-serif;
-      cursor: pointer;
-      border: none;
+      cursor: pointer; border: none;
       transition: background 0.2s, transform 0.1s, opacity 0.2s;
       white-space: nowrap;
     }
     .btn:active { transform: scale(0.98); }
     .btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
 
-    .btn-primary {
-      background: var(--accent);
-      color: #000;
-    }
+    .btn-primary { background: var(--accent); color: #000; }
     .btn-primary:hover:not(:disabled) { background: var(--accent-hover); }
-
-    .btn-outline {
-      background: transparent;
-      color: var(--text);
-      border: 1px solid var(--border);
-    }
-    .btn-outline:hover:not(:disabled) { background: var(--surface2); }
-
     .btn-ghost {
-      background: transparent;
-      color: var(--muted);
-      padding: 8px 12px;
-      font-size: 13px;
+      background: transparent; color: var(--muted);
+      padding: 8px 12px; font-size: 13px;
     }
     .btn-ghost:hover:not(:disabled) { color: var(--text); background: var(--surface); }
 
     .supported-badges {
-      display: flex;
-      justify-content: center;
-      gap: 12px;
-      flex-wrap: wrap;
+      display: flex; justify-content: center; gap: 12px; flex-wrap: wrap;
     }
     .badge {
       display: flex; align-items: center; gap: 6px;
@@ -147,49 +305,26 @@
       border: 1px solid var(--border);
       border-radius: 100px;
       padding: 6px 14px;
-      font-size: 12px;
-      font-weight: 500;
-      color: var(--muted);
+      font-size: 12px; font-weight: 500; color: var(--muted);
     }
     .badge svg { width: 14px; height: 14px; }
 
-    /* ─── Error Banner ───────────────────────── */
-    .error-banner {
-      display: none;
-      align-items: center; gap: 10px;
-      background: rgba(239,68,68,0.12);
-      border: 1px solid rgba(239,68,68,0.3);
-      border-radius: var(--radius);
-      padding: 12px 16px;
-      font-size: 14px;
-      color: #fca5a5;
-      margin-bottom: 20px;
-      text-align: left;
-    }
-    .error-banner.visible { display: flex; }
-
-    /* ─── Section 2: Playlist ────────────────── */
-    .playlist-section { display: none; }
+    /* ─── PLAYLIST SECTION ───────────────────── */
+    .playlist-section { display: none; margin-top: 40px; }
     .playlist-section.visible { display: block; }
 
     .playlist-header {
       display: flex; align-items: center; justify-content: space-between;
-      margin-bottom: 16px;
-      flex-wrap: wrap; gap: 10px;
+      margin-bottom: 16px; flex-wrap: wrap; gap: 10px;
     }
-    .playlist-meta h2 {
-      font-size: 20px; font-weight: 600; letter-spacing: -0.3px;
-    }
-    .playlist-meta span {
-      font-size: 13px; color: var(--muted); margin-top: 2px; display: block;
-    }
+    .playlist-meta h2 { font-size: 20px; font-weight: 600; letter-spacing: -0.3px; }
+    .playlist-meta span { font-size: 13px; color: var(--muted); margin-top: 2px; display: block; }
     .playlist-actions { display: flex; gap: 8px; }
 
     .song-list {
       display: flex; flex-direction: column; gap: 8px;
       max-height: 480px; overflow-y: auto;
-      padding-right: 4px;
-      margin-bottom: 20px;
+      padding-right: 4px; margin-bottom: 20px;
     }
     .song-list::-webkit-scrollbar { width: 4px; }
     .song-list::-webkit-scrollbar-track { background: transparent; }
@@ -206,62 +341,41 @@
       user-select: none;
     }
     .song-card:hover { background: var(--surface2); }
-    .song-card.selected {
-      border-color: var(--accent);
-      background: var(--accent-dim);
-    }
+    .song-card.selected { border-color: var(--accent); background: var(--accent-dim); }
 
     .song-thumb {
       width: 48px; height: 48px;
-      border-radius: 8px;
-      object-fit: cover;
-      background: var(--surface2);
-      flex-shrink: 0;
+      border-radius: 8px; object-fit: cover;
+      background: var(--surface2); flex-shrink: 0;
     }
     .song-thumb-placeholder {
       width: 48px; height: 48px;
-      border-radius: 8px;
-      background: var(--surface2);
-      flex-shrink: 0;
+      border-radius: 8px; background: var(--surface2); flex-shrink: 0;
       display: flex; align-items: center; justify-content: center;
     }
     .song-thumb-placeholder svg { width: 20px; height: 20px; opacity: 0.3; }
-
     .song-info { flex: 1; min-width: 0; }
-    .song-title {
-      font-size: 14px; font-weight: 500;
-      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-    }
-    .song-meta {
-      font-size: 12px; color: var(--muted); margin-top: 3px;
-      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-    }
+    .song-title { font-size: 14px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .song-meta { font-size: 12px; color: var(--muted); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
     .song-checkbox {
-      width: 20px; height: 20px;
-      border-radius: 6px;
-      border: 2px solid var(--border);
-      flex-shrink: 0;
+      width: 20px; height: 20px; border-radius: 6px;
+      border: 2px solid var(--border); flex-shrink: 0;
       display: flex; align-items: center; justify-content: center;
       transition: background 0.2s, border-color 0.2s;
     }
-    .song-card.selected .song-checkbox {
-      background: var(--accent);
-      border-color: var(--accent);
-    }
+    .song-card.selected .song-checkbox { background: var(--accent); border-color: var(--accent); }
     .song-checkbox svg { width: 11px; height: 11px; fill: #000; display: none; }
     .song-card.selected .song-checkbox svg { display: block; }
 
     .process-bar {
       display: flex; align-items: center; justify-content: space-between;
-      padding: 14px 0 0;
-      border-top: 1px solid var(--border);
-      gap: 12px;
+      padding: 14px 0 0; border-top: 1px solid var(--border); gap: 12px;
     }
     .process-count { font-size: 13px; color: var(--muted); }
 
-    /* ─── Section 3: Queue ───────────────────── */
-    .queue-section { display: none; margin-top: 32px; }
+    /* ─── QUEUE SECTION ──────────────────────── */
+    .queue-section { display: none; margin-top: 40px; }
     .queue-section.visible { display: block; }
     .queue-section h2 { font-size: 18px; font-weight: 600; margin-bottom: 16px; }
 
@@ -274,8 +388,9 @@
       padding: 14px;
       transition: border-color 0.3s;
     }
-    .job-card.done { border-color: rgba(34,197,94,0.4); }
-    .job-card.error-state { border-color: rgba(239,68,68,0.4); }
+    .job-card.is-done { border-color: rgba(34,197,94,0.4); }
+    .job-card.is-error { border-color: rgba(239,68,68,0.4); }
+    .job-card.is-active { border-color: rgba(34,197,94,0.2); }
 
     .job-card-top {
       display: flex; align-items: center; gap: 12px; margin-bottom: 12px;
@@ -287,17 +402,15 @@
     }
     .job-thumb-placeholder {
       width: 44px; height: 44px;
-      border-radius: 8px; background: var(--surface2);
-      flex-shrink: 0; display: flex; align-items: center; justify-content: center;
+      border-radius: 8px; background: var(--surface2); flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
     }
     .job-thumb-placeholder svg { width: 18px; height: 18px; opacity: 0.3; }
     .job-info { flex: 1; min-width: 0; }
     .job-title { font-size: 14px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .job-artist { font-size: 12px; color: var(--muted); margin-top: 2px; }
-
     .job-status-icon { flex-shrink: 0; font-size: 18px; }
 
-    .job-progress-area { }
     .progress-label {
       font-size: 12px; color: var(--muted); margin-bottom: 6px;
       display: flex; align-items: center; gap: 6px;
@@ -307,60 +420,34 @@
       background: var(--accent);
       animation: pulse 1.2s ease-in-out infinite;
     }
-    @keyframes pulse {
-      0%, 100% { opacity: 1; }
-      50% { opacity: 0.3; }
-    }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
 
     .progress-bar-track {
       width: 100%; height: 4px;
-      background: var(--surface2);
-      border-radius: 2px; overflow: hidden;
+      background: var(--surface2); border-radius: 2px; overflow: hidden;
     }
     .progress-bar-fill {
-      height: 100%;
-      background: var(--accent);
-      border-radius: 2px;
+      height: 100%; background: var(--accent); border-radius: 2px;
       transition: width 0.4s ease;
     }
 
-    .job-actions { margin-top: 12px; display: flex; gap: 8px; }
-
-    .btn-download {
-      background: var(--accent);
-      color: #000;
-      padding: 9px 18px;
-      border-radius: 8px;
-      font-size: 13px;
-      font-weight: 600;
-    }
-    .btn-download:hover { background: var(--accent-hover); }
-
+    .job-actions { margin-top: 10px; display: flex; gap: 8px; }
     .btn-retry {
-      background: transparent;
-      border: 1px solid var(--border);
-      color: var(--text);
-      padding: 9px 18px;
-      border-radius: 8px;
-      font-size: 13px;
+      background: transparent; border: 1px solid var(--border);
+      color: var(--text); padding: 8px 16px;
+      border-radius: 8px; font-size: 13px;
     }
     .btn-retry:hover { background: var(--surface2); }
+    .error-message { font-size: 12px; color: #fca5a5; margin-top: 8px; line-height: 1.5; }
 
-    .error-message {
-      font-size: 12px; color: #fca5a5;
-      margin-top: 8px; line-height: 1.5;
-    }
-
-    /* ─── Section 4: Done ────────────────────── */
+    /* ─── DONE SECTION ───────────────────────── */
     .done-section {
-      display: none; text-align: center;
-      padding: 40px 0;
+      display: none; text-align: center; padding: 48px 0;
     }
     .done-section.visible { display: block; }
     .done-icon {
       width: 64px; height: 64px;
-      background: var(--accent-dim);
-      border-radius: 50%;
+      background: var(--accent-dim); border-radius: 50%;
       display: flex; align-items: center; justify-content: center;
       margin: 0 auto 20px;
     }
@@ -368,7 +455,16 @@
     .done-section h2 { font-size: 24px; font-weight: 700; margin-bottom: 8px; }
     .done-section p { color: var(--muted); font-size: 14px; margin-bottom: 28px; }
 
-    /* ─── Loading Spinner ────────────────────── */
+    /* ─── FOOTER ─────────────────────────────── */
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 32px 24px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    /* ─── SPINNER ────────────────────────────── */
     .spinner {
       width: 16px; height: 16px;
       border: 2px solid rgba(0,0,0,0.3);
@@ -376,23 +472,19 @@
       border-radius: 50%;
       animation: spin 0.7s linear infinite;
     }
-    .spinner-light {
-      border-color: rgba(255,255,255,0.2);
-      border-top-color: var(--accent);
-    }
     @keyframes spin { to { transform: rotate(360deg); } }
 
-    /* ─── Animations ─────────────────────────── */
     @keyframes fadeInUp {
       from { opacity: 0; transform: translateY(12px); }
       to   { opacity: 1; transform: translateY(0); }
     }
     .fade-in-up { animation: fadeInUp 0.3s ease both; }
 
-    @media (max-width: 480px) {
-      .input-section h1 { font-size: 28px; }
+    @media (max-width: 600px) {
+      .waveform-container { flex-direction: column; }
       .url-input-wrapper { flex-direction: column; }
       .process-bar { flex-direction: column; align-items: stretch; }
+      .stats-inner { flex-direction: column; align-items: center; }
     }
   </style>
 </head>
@@ -400,63 +492,167 @@
 
 <header>
   <div class="logo-icon">
-    <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-      <path d="M12 3a4 4 0 0 1 4 4v5a4 4 0 0 1-8 0V7a4 4 0 0 1 4-4zm-6.5 9a.5.5 0 0 1 .5.5 6 6 0 0 0 12 0 .5.5 0 0 1 1 0 7 7 0 0 1-6.5 6.97V21h2a.5.5 0 0 1 0 1h-5a.5.5 0 0 1 0-1h2v-1.53A7 7 0 0 1 5 12.5a.5.5 0 0 1 .5-.5z"/>
-    </svg>
+    <svg viewBox="0 0 24 24"><path d="M12 3a4 4 0 0 1 4 4v5a4 4 0 0 1-8 0V7a4 4 0 0 1 4-4zm-6.5 9a.5.5 0 0 1 .5.5 6 6 0 0 0 12 0 .5.5 0 0 1 1 0 7 7 0 0 1-6.5 6.97V21h2a.5.5 0 0 1 0 1h-5a.5.5 0 0 1 0-1h2v-1.53A7 7 0 0 1 5 12.5a.5.5 0 0 1 .5-.5z"/></svg>
   </div>
   <div class="logo-text">Voice<span>Lift</span></div>
 </header>
 
-<main>
+<!-- ═══════════════════════════════════════════
+     HERO
+═══════════════════════════════════════════ -->
+<section class="hero">
+  <!-- Animated waveforms -->
+  <div class="waveform-container">
+    <!-- Chaotic music waveform -->
+    <div class="waveform-box waveform-music" id="musicWave"></div>
 
-  <!-- ── Section 1: Input ── -->
-  <section class="input-section" id="inputSection">
-    <h1>Extract <span>Vocals</span></h1>
-    <p>Paste a YouTube or Spotify link to separate vocals from music</p>
-
-    <div class="error-banner" id="errorBanner">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-        <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
-      </svg>
-      <span id="errorText"></span>
+    <!-- Arrow -->
+    <div class="waveform-arrow">
+      <div class="waveform-arrow-line">
+        <svg width="48" height="14" viewBox="0 0 48 14" fill="none">
+          <line x1="0" y1="7" x2="40" y2="7" stroke="#22c55e" stroke-width="2"/>
+          <polyline points="34,1 44,7 34,13" stroke="#22c55e" stroke-width="2" fill="none" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <span>VoiceLift</span>
     </div>
 
-    <div class="url-input-wrapper">
-      <input
-        type="url"
-        class="url-input"
-        id="urlInput"
-        placeholder="Paste a YouTube, YouTube Music, or Spotify link…"
-        autocomplete="off"
-        spellcheck="false"
-      />
-      <button class="btn btn-primary" id="loadBtn" onclick="loadUrl()">
-        <span id="loadBtnText">Load</span>
-        <div class="spinner" id="loadSpinner" style="display:none;"></div>
-      </button>
-    </div>
+    <!-- Clean vocals waveform -->
+    <div class="waveform-box waveform-vocals" id="vocalsWave"></div>
+  </div>
 
-    <div class="supported-badges">
-      <div class="badge">
-        <!-- YouTube -->
-        <svg viewBox="0 0 24 24" fill="#ff0000"><path d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.6 12 3.6 12 3.6s-7.5 0-9.4.5A3 3 0 0 0 .5 6.2 31.3 31.3 0 0 0 0 12a31.3 31.3 0 0 0 .5 5.8 3 3 0 0 0 2.1 2.1c1.9.5 9.4.5 9.4.5s7.5 0 9.4-.5a3 3 0 0 0 2.1-2.1A31.3 31.3 0 0 0 24 12a31.3 31.3 0 0 0-.5-5.8zM9.7 15.5V8.5l6.3 3.5-6.3 3.5z"/></svg>
-        YouTube
-      </div>
-      <div class="badge">
-        <!-- YT Music -->
-        <svg viewBox="0 0 24 24" fill="#ff0000"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 14.5v-9l6 4.5-6 4.5z"/></svg>
-        YouTube Music
-      </div>
-      <div class="badge">
-        <!-- Spotify -->
-        <svg viewBox="0 0 24 24" fill="#1db954"><path d="M12 0C5.37 0 0 5.37 0 12s5.37 12 12 12 12-5.37 12-12S18.63 0 12 0zm5.56 17.3a.75.75 0 0 1-1.03.25c-2.82-1.72-6.38-2.11-10.57-1.16a.75.75 0 0 1-.34-1.46c4.58-1.05 8.51-.6 11.69 1.33a.75.75 0 0 1 .25 1.04zm1.48-3.3a.94.94 0 0 1-1.29.31c-3.23-1.98-8.15-2.56-11.97-1.4a.94.94 0 0 1-.52-1.8c4.36-1.32 9.78-.68 13.47 1.6a.94.94 0 0 1 .31 1.29zm.13-3.44c-3.87-2.3-10.25-2.51-13.94-1.39a1.12 1.12 0 1 1-.65-2.15c4.24-1.28 11.28-1.03 15.73 1.61a1.12 1.12 0 0 1-1.14 1.93z"/></svg>
-        Spotify
-      </div>
-    </div>
-  </section>
+  <h1>Music Out.<br><span class="green">Voice In.</span></h1>
+  <p>Remove background music from any song on YouTube or Spotify — instantly.</p>
+  <a href="#app" class="hero-cta">Try it now &rarr;</a>
+</section>
 
-  <!-- ── Section 2: Playlist ── -->
-  <section class="playlist-section" id="playlistSection">
+<!-- ═══════════════════════════════════════════
+     HOW IT WORKS
+═══════════════════════════════════════════ -->
+<section class="section">
+  <div class="section-label">How it works</div>
+  <div class="section-title">Three steps to vocal clarity</div>
+  <div class="steps">
+    <div class="step observe-animate" style="transition-delay:0s">
+      <div class="step-num">1</div>
+      <div class="step-icon">🔗</div>
+      <h3>Paste a link</h3>
+      <p>Drop any YouTube, YouTube Music, or Spotify link — single track or full playlist.</p>
+    </div>
+    <div class="step observe-animate" style="transition-delay:0.1s">
+      <div class="step-num">2</div>
+      <div class="step-icon">🎵</div>
+      <h3>Pick your songs</h3>
+      <p>Browse the track list and check the ones you want to extract vocals from.</p>
+    </div>
+    <div class="step observe-animate" style="transition-delay:0.2s">
+      <div class="step-num">3</div>
+      <div class="step-icon">⬇️</div>
+      <h3>Download vocals</h3>
+      <p>Each song is processed one by one. Your browser downloads the vocals MP3 the moment it's ready.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════════════
+     STATS
+═══════════════════════════════════════════ -->
+<div class="stats-bar">
+  <div class="stats-inner">
+    <div class="stat-item observe-animate" style="transition-delay:0s">
+      <div class="stat-value" id="statSongs">0</div>
+      <div class="stat-label">🎵 Songs Processed</div>
+    </div>
+    <div class="stat-item observe-animate" style="transition-delay:0.1s">
+      <div class="stat-value" id="statTime">—</div>
+      <div class="stat-label">⏱ Avg Processing Time</div>
+    </div>
+    <div class="stat-item observe-animate" style="transition-delay:0.2s">
+      <div class="stat-value" style="font-size:18px;line-height:1.4;padding-top:8px">YouTube<br>YT Music<br>Spotify</div>
+      <div class="stat-label">🌍 Works With</div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════
+     FEATURES GRID
+═══════════════════════════════════════════ -->
+<section class="section">
+  <div class="section-label">Features</div>
+  <div class="section-title">Built to be simple</div>
+  <div class="features-grid">
+    <div class="feature-card observe-animate" style="transition-delay:0s">
+      <div class="feature-icon">🎤</div>
+      <h3>Vocals Only</h3>
+      <p>Crystal clear voice, zero background music using the htdemucs AI model.</p>
+    </div>
+    <div class="feature-card observe-animate" style="transition-delay:0.08s">
+      <div class="feature-icon">📋</div>
+      <h3>Full Playlists</h3>
+      <p>Paste a playlist URL, select the songs you want, and process them all.</p>
+    </div>
+    <div class="feature-card observe-animate" style="transition-delay:0.16s">
+      <div class="feature-icon">⚡</div>
+      <h3>One by One</h3>
+      <p>Each song downloads the moment its vocals are extracted — no waiting for the batch.</p>
+    </div>
+    <div class="feature-card observe-animate" style="transition-delay:0.24s">
+      <div class="feature-icon">🗑️</div>
+      <h3>Zero Storage</h3>
+      <p>Files are deleted from the server instantly after your download — nothing is kept.</p>
+    </div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- ═══════════════════════════════════════════
+     APP — INPUT + PLAYLIST + QUEUE
+═══════════════════════════════════════════ -->
+<div id="app">
+
+  <div class="app-section-title">Extract Vocals</div>
+  <div class="app-section-sub">Paste a YouTube or Spotify link below to get started</div>
+
+  <div class="error-banner" id="errorBanner">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+    </svg>
+    <span id="errorText"></span>
+  </div>
+
+  <div class="url-input-wrapper">
+    <input
+      type="url"
+      class="url-input"
+      id="urlInput"
+      placeholder="Paste a YouTube, YouTube Music, or Spotify link…"
+      autocomplete="off"
+      spellcheck="false"
+    />
+    <button class="btn btn-primary" id="loadBtn" onclick="loadUrl()">
+      <span id="loadBtnText">Load</span>
+      <div class="spinner" id="loadSpinner" style="display:none;"></div>
+    </button>
+  </div>
+
+  <div class="supported-badges">
+    <div class="badge">
+      <svg viewBox="0 0 24 24" fill="#ff0000"><path d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.6 12 3.6 12 3.6s-7.5 0-9.4.5A3 3 0 0 0 .5 6.2 31.3 31.3 0 0 0 0 12a31.3 31.3 0 0 0 .5 5.8 3 3 0 0 0 2.1 2.1c1.9.5 9.4.5 9.4.5s7.5 0 9.4-.5a3 3 0 0 0 2.1-2.1A31.3 31.3 0 0 0 24 12a31.3 31.3 0 0 0-.5-5.8zM9.7 15.5V8.5l6.3 3.5-6.3 3.5z"/></svg>
+      YouTube
+    </div>
+    <div class="badge">
+      <svg viewBox="0 0 24 24" fill="#ff0000"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 14.5v-9l6 4.5-6 4.5z"/></svg>
+      YouTube Music
+    </div>
+    <div class="badge">
+      <svg viewBox="0 0 24 24" fill="#1db954"><path d="M12 0C5.37 0 0 5.37 0 12s5.37 12 12 12 12-5.37 12-12S18.63 0 12 0zm5.56 17.3a.75.75 0 0 1-1.03.25c-2.82-1.72-6.38-2.11-10.57-1.16a.75.75 0 0 1-.34-1.46c4.58-1.05 8.51-.6 11.69 1.33a.75.75 0 0 1 .25 1.04zm1.48-3.3a.94.94 0 0 1-1.29.31c-3.23-1.98-8.15-2.56-11.97-1.4a.94.94 0 0 1-.52-1.8c4.36-1.32 9.78-.68 13.47 1.6a.94.94 0 0 1 .31 1.29zm.13-3.44c-3.87-2.3-10.25-2.51-13.94-1.39a1.12 1.12 0 1 1-.65-2.15c4.24-1.28 11.28-1.03 15.73 1.61a1.12 1.12 0 0 1-1.14 1.93z"/></svg>
+      Spotify
+    </div>
+  </div>
+
+  <!-- Playlist view -->
+  <div class="playlist-section" id="playlistSection">
     <div class="playlist-header">
       <div class="playlist-meta">
         <h2 id="playlistName">Playlist</h2>
@@ -467,388 +663,434 @@
         <button class="btn btn-ghost" onclick="deselectAll()">Deselect All</button>
       </div>
     </div>
-
     <div class="song-list" id="songList"></div>
-
     <div class="process-bar">
       <span class="process-count" id="processCount">0 songs selected</span>
       <button class="btn btn-primary" id="processBtn" onclick="processSelected()" disabled>
         Remove Music from Selected
       </button>
     </div>
-  </section>
+  </div>
 
-  <!-- ── Section 3: Queue ── -->
-  <section class="queue-section" id="queueSection">
+  <!-- Processing queue -->
+  <div class="queue-section" id="queueSection">
     <h2>Processing Queue</h2>
     <div class="job-list" id="jobList"></div>
-  </section>
+  </div>
 
-  <!-- ── Section 4: Done ── -->
-  <section class="done-section" id="doneSection">
+  <!-- All done -->
+  <div class="done-section" id="doneSection">
     <div class="done-icon">
-      <svg viewBox="0 0 24 24" stroke-width="2.5">
-        <polyline points="20 6 9 17 4 12"/>
-      </svg>
+      <svg viewBox="0 0 24 24" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
     </div>
     <h2 id="doneTitle">All Done!</h2>
     <p id="doneSubtitle"></p>
     <button class="btn btn-primary" onclick="resetApp()">Process Another</button>
-  </section>
+  </div>
 
-</main>
+</div><!-- #app -->
+
+<footer>
+  VoiceLift &mdash; Built for creators, podcasters, and music lovers.
+</footer>
 
 <script>
-  let resolvedItems = [];
-  let selectedIds = new Set();
-  let jobMap = {}; // job_id -> { item, card el, polling interval }
+// ─── Waveform generator ───────────────────────────────────────
+(function buildWaveforms() {
+  const musicHeights  = [18,32,48,56,40,24,52,36,44,28,56,42,20,50,34,46,30,52,22,40,54,26,48,32,44];
+  const vocalsHeights = [24,32,40,36,28,42,38,30,44,34,28,40,32,36,24,38,42,30,36,28,34,40,32,36,30];
 
-  // ─── Helpers ──────────────────────────────────────────
-  function showError(msg) {
-    const b = document.getElementById('errorBanner');
-    document.getElementById('errorText').textContent = msg;
-    b.classList.add('visible');
-    setTimeout(() => b.classList.remove('visible'), 8000);
+  function buildBars(el, heights, minRatio) {
+    heights.forEach((h, i) => {
+      const bar = document.createElement('div');
+      bar.className = 'bar';
+      bar.style.height = h + 'px';
+      const min = minRatio * (h / 56);
+      bar.style.setProperty('--min', Math.max(0.15, min));
+      bar.style.setProperty('--max', 1);
+      bar.style.setProperty('--dur', (0.8 + Math.random() * 0.8).toFixed(2) + 's');
+      bar.style.setProperty('--delay', (Math.random() * 0.8).toFixed(2) + 's');
+      el.appendChild(bar);
+    });
   }
 
-  function setLoading(loading) {
-    const btn = document.getElementById('loadBtn');
-    const txt = document.getElementById('loadBtnText');
-    const spin = document.getElementById('loadSpinner');
-    btn.disabled = loading;
-    txt.style.display = loading ? 'none' : '';
-    spin.style.display = loading ? 'block' : 'none';
-  }
+  buildBars(document.getElementById('musicWave'),  musicHeights,  0.1);
+  buildBars(document.getElementById('vocalsWave'), vocalsHeights, 0.4);
+})();
 
-  function updateProcessBtn() {
-    const btn = document.getElementById('processBtn');
-    const count = selectedIds.size;
-    document.getElementById('processCount').textContent =
-      count === 0 ? 'No songs selected' : `${count} song${count > 1 ? 's' : ''} selected`;
-    btn.disabled = count === 0;
-    btn.textContent = count > 0
-      ? `Remove Music from Selected (${count})`
-      : 'Remove Music from Selected';
-  }
+// ─── IntersectionObserver for scroll animations ───────────────
+const observer = new IntersectionObserver((entries) => {
+  entries.forEach(e => { if (e.isIntersecting) { e.target.classList.add('visible'); } });
+}, { threshold: 0.15 });
+document.querySelectorAll('.observe-animate').forEach(el => observer.observe(el));
 
-  function thumbEl(src, cls) {
-    if (src) {
-      return `<img class="${cls}" src="${escHtml(src)}" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'" loading="lazy" />
-              <div class="${cls.replace('thumb', 'thumb-placeholder')}" style="display:none">${musicNoteSvg()}</div>`;
+// ─── Stats load + count-up ─────────────────────────────────────
+let statsLoaded = false;
+const statsObserver = new IntersectionObserver((entries) => {
+  entries.forEach(e => {
+    if (e.isIntersecting && !statsLoaded) {
+      statsLoaded = true;
+      loadStats();
     }
-    return `<div class="${cls.replace('thumb', 'thumb-placeholder')}">${musicNoteSvg()}</div>`;
-  }
+  });
+}, { threshold: 0.3 });
+const statsBar = document.querySelector('.stats-bar');
+if (statsBar) statsObserver.observe(statsBar);
 
-  function musicNoteSvg() {
-    return `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6z"/></svg>`;
+function countUp(el, target, suffix) {
+  const duration = 1200;
+  const start = performance.now();
+  function step(now) {
+    const progress = Math.min((now - start) / duration, 1);
+    const ease = 1 - Math.pow(1 - progress, 3);
+    el.textContent = Math.floor(ease * target) + (suffix || '');
+    if (progress < 1) requestAnimationFrame(step);
   }
+  requestAnimationFrame(step);
+}
 
-  function escHtml(s) {
-    return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+async function loadStats() {
+  try {
+    const res = await fetch('/stats');
+    const data = await res.json();
+    const songsEl = document.getElementById('statSongs');
+    const timeEl  = document.getElementById('statTime');
+    countUp(songsEl, data.songs_processed, '');
+    if (data.avg_time_seconds > 0) {
+      const mins = data.avg_time_minutes;
+      countUp(timeEl, mins, ' min');
+    } else {
+      timeEl.textContent = '—';
+    }
+  } catch (e) { /* silent */ }
+}
+
+// ─── App state ────────────────────────────────────────────────
+let resolvedItems = [];
+let selectedIds = new Set();
+let jobMap = {}; // job_id → { item, card }
+
+function showError(msg) {
+  const b = document.getElementById('errorBanner');
+  document.getElementById('errorText').textContent = msg;
+  b.classList.add('visible');
+  setTimeout(() => b.classList.remove('visible'), 8000);
+}
+function setLoading(on) {
+  document.getElementById('loadBtn').disabled = on;
+  document.getElementById('loadBtnText').style.display = on ? 'none' : '';
+  document.getElementById('loadSpinner').style.display = on ? 'block' : 'none';
+}
+function escHtml(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function musicNoteSvg() {
+  return `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6z"/></svg>`;
+}
+function thumbHtml(src, thumbCls, phCls) {
+  if (src) {
+    return `<img class="${thumbCls}" src="${escHtml(src)}" loading="lazy"
+              onerror="this.style.display='none';this.nextElementSibling.style.display='flex'" />
+            <div class="${phCls}" style="display:none">${musicNoteSvg()}</div>`;
   }
+  return `<div class="${phCls}">${musicNoteSvg()}</div>`;
+}
+function updateProcessBtn() {
+  const n = selectedIds.size;
+  document.getElementById('processCount').textContent =
+    n === 0 ? 'No songs selected' : `${n} song${n > 1 ? 's' : ''} selected`;
+  const btn = document.getElementById('processBtn');
+  btn.disabled = n === 0;
+  btn.textContent = n > 0 ? `Remove Music from Selected (${n})` : 'Remove Music from Selected';
+}
 
-  // ─── Section 1: Load URL ──────────────────────────────
-  document.getElementById('urlInput').addEventListener('keydown', e => {
-    if (e.key === 'Enter') loadUrl();
+// ─── Section 1: Load URL ──────────────────────────────────────
+document.getElementById('urlInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter') loadUrl();
+});
+
+async function loadUrl() {
+  const url = document.getElementById('urlInput').value.trim();
+  if (!url) { showError('Please paste a URL first.'); return; }
+  setLoading(true);
+  document.getElementById('errorBanner').classList.remove('visible');
+  try {
+    const res = await fetch('/resolve', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url }),
+    });
+    const data = await res.json();
+    if (!res.ok) { showError(data.error || 'Failed to load URL.'); return; }
+
+    resolvedItems = data.items || [];
+    selectedIds = new Set(resolvedItems.map(i => i.id));
+
+    document.getElementById('playlistName').textContent =
+      data.playlist_name || (data.type === 'single' ? resolvedItems[0]?.title : 'Playlist');
+    document.getElementById('playlistCount').textContent =
+      `${resolvedItems.length} track${resolvedItems.length !== 1 ? 's' : ''}`;
+
+    renderSongList();
+    updateProcessBtn();
+    document.getElementById('playlistSection').classList.add('visible', 'fade-in-up');
+    document.getElementById('playlistSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  } catch (err) {
+    showError('Network error — is the server running?');
+  } finally {
+    setLoading(false);
+  }
+}
+
+// ─── Section 2: Playlist ──────────────────────────────────────
+function renderSongList() {
+  const list = document.getElementById('songList');
+  list.innerHTML = '';
+  resolvedItems.forEach(item => {
+    const card = document.createElement('div');
+    card.className = 'song-card fade-in-up' + (selectedIds.has(item.id) ? ' selected' : '');
+    card.dataset.id = item.id;
+    card.innerHTML = `
+      ${thumbHtml(item.thumbnail, 'song-thumb', 'song-thumb-placeholder')}
+      <div class="song-info">
+        <div class="song-title">${escHtml(item.title)}</div>
+        <div class="song-meta">${escHtml(item.artist || '')}${item.artist && item.duration ? ' · ' : ''}${escHtml(item.duration || '')}</div>
+      </div>
+      <div class="song-checkbox">
+        <svg viewBox="0 0 12 12"><polyline points="1.5 6 4.5 9 10.5 3" stroke="#000" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>`;
+    card.addEventListener('click', () => toggleSong(item.id, card));
+    list.appendChild(card);
+  });
+}
+function toggleSong(id, card) {
+  if (selectedIds.has(id)) { selectedIds.delete(id); card.classList.remove('selected'); }
+  else { selectedIds.add(id); card.classList.add('selected'); }
+  updateProcessBtn();
+}
+function selectAll() {
+  resolvedItems.forEach(i => selectedIds.add(i.id));
+  document.querySelectorAll('.song-card').forEach(c => c.classList.add('selected'));
+  updateProcessBtn();
+}
+function deselectAll() {
+  selectedIds.clear();
+  document.querySelectorAll('.song-card').forEach(c => c.classList.remove('selected'));
+  updateProcessBtn();
+}
+
+// ─── Section 3: Queue ─────────────────────────────────────────
+async function processSelected() {
+  const selected = resolvedItems.filter(i => selectedIds.has(i.id));
+  if (!selected.length) return;
+  document.getElementById('processBtn').disabled = true;
+
+  const jobList = document.getElementById('jobList');
+  jobList.innerHTML = '';
+  jobMap = {};
+
+  const tempCards = {};
+  selected.forEach(item => {
+    const card = buildJobCard(item);
+    jobList.appendChild(card);
+    tempCards[item.id] = card;
   });
 
-  async function loadUrl() {
-    const url = document.getElementById('urlInput').value.trim();
-    if (!url) { showError('Please paste a URL first.'); return; }
+  document.getElementById('queueSection').classList.add('visible', 'fade-in-up');
+  document.getElementById('queueSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
 
-    setLoading(true);
-    document.getElementById('errorBanner').classList.remove('visible');
-
-    try {
-      const res = await fetch('/resolve', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ url }),
-      });
-      const data = await res.json();
-
-      if (!res.ok) { showError(data.error || 'Failed to load URL.'); return; }
-
-      resolvedItems = data.items || [];
-      selectedIds = new Set(resolvedItems.map(i => i.id));
-
-      // Populate playlist view
-      const nameEl = document.getElementById('playlistName');
-      const countEl = document.getElementById('playlistCount');
-      nameEl.textContent = data.playlist_name || (data.type === 'single' ? resolvedItems[0]?.title : 'Playlist');
-      countEl.textContent = `${resolvedItems.length} track${resolvedItems.length > 1 ? 's' : ''}`;
-
-      renderSongList();
-      updateProcessBtn();
-
-      document.getElementById('playlistSection').classList.add('visible', 'fade-in-up');
-      document.getElementById('playlistSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
-    } catch (err) {
-      showError('Network error — is the server running?');
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  // ─── Section 2: Playlist ──────────────────────────────
-  function renderSongList() {
-    const list = document.getElementById('songList');
-    list.innerHTML = '';
-    resolvedItems.forEach(item => {
-      const card = document.createElement('div');
-      card.className = 'song-card fade-in-up' + (selectedIds.has(item.id) ? ' selected' : '');
-      card.dataset.id = item.id;
-      card.innerHTML = `
-        ${thumbEl(item.thumbnail, 'song-thumb')}
-        <div class="song-info">
-          <div class="song-title">${escHtml(item.title)}</div>
-          <div class="song-meta">${escHtml(item.artist || '')}${item.artist && item.duration ? ' · ' : ''}${escHtml(item.duration || '')}</div>
-        </div>
-        <div class="song-checkbox">
-          <svg viewBox="0 0 12 12"><polyline points="1.5 6 4.5 9 10.5 3" stroke="#000" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        </div>`;
-      card.addEventListener('click', () => toggleSong(item.id, card));
-      list.appendChild(card);
+  try {
+    const res = await fetch('/process', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ items: selected }),
     });
-  }
+    const data = await res.json();
+    if (!res.ok) { showError(data.error || 'Failed to start processing.'); return; }
 
-  function toggleSong(id, card) {
-    if (selectedIds.has(id)) {
-      selectedIds.delete(id);
-      card.classList.remove('selected');
-    } else {
-      selectedIds.add(id);
-      card.classList.add('selected');
-    }
-    updateProcessBtn();
-  }
-
-  function selectAll() {
-    resolvedItems.forEach(i => selectedIds.add(i.id));
-    document.querySelectorAll('.song-card').forEach(c => c.classList.add('selected'));
-    updateProcessBtn();
-  }
-
-  function deselectAll() {
-    selectedIds.clear();
-    document.querySelectorAll('.song-card').forEach(c => c.classList.remove('selected'));
-    updateProcessBtn();
-  }
-
-  // ─── Section 3: Processing ────────────────────────────
-  async function processSelected() {
-    const selected = resolvedItems.filter(i => selectedIds.has(i.id));
-    if (!selected.length) return;
-
-    document.getElementById('processBtn').disabled = true;
-
-    const jobList = document.getElementById('jobList');
-    jobList.innerHTML = '';
-    jobMap = {};
-
-    // Create job cards (before we know job IDs)
-    const tempCards = {};
-    selected.forEach(item => {
-      const card = createJobCard(item);
-      jobList.appendChild(card);
-      tempCards[item.id] = card;
-    });
-
-    document.getElementById('queueSection').classList.add('visible', 'fade-in-up');
-    document.getElementById('queueSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
-
-    try {
-      const res = await fetch('/process', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ items: selected }),
-      });
-      const data = await res.json();
-      if (!res.ok) { showError(data.error || 'Failed to start processing.'); return; }
-
-      data.jobs.forEach(({ item_id, job_id }) => {
-        const item = resolvedItems.find(i => i.id === item_id);
-        const card = tempCards[item_id];
-        if (item && card) {
-          jobMap[job_id] = { item, card };
-          startPolling(job_id);
-        }
-      });
-    } catch (err) {
-      showError('Failed to start processing — network error.');
-    }
-  }
-
-  function createJobCard(item) {
-    const card = document.createElement('div');
-    card.className = 'job-card fade-in-up';
-    card.innerHTML = `
-      <div class="job-card-top">
-        ${thumbEl(item.thumbnail, 'job-thumb')}
-        <div class="job-info">
-          <div class="job-title">${escHtml(item.title)}</div>
-          <div class="job-artist">${escHtml(item.artist || '')}</div>
-        </div>
-        <div class="job-status-icon" id="icon-${escHtml(item.id)}">⏳</div>
-      </div>
-      <div class="job-progress-area" id="progress-${escHtml(item.id)}">
-        <div class="progress-label">
-          <div class="dot"></div>
-          <span class="status-text">Pending…</span>
-        </div>
-        <div class="progress-bar-track">
-          <div class="progress-bar-fill" style="width:0%"></div>
-        </div>
-      </div>`;
-    return card;
-  }
-
-  function startPolling(jobId) {
-    const { item, card } = jobMap[jobId];
-    const iconEl = card.querySelector('.job-status-icon');
-    const progressArea = card.querySelector('.job-progress-area');
-    const statusText = card.querySelector('.status-text');
-    const progressFill = card.querySelector('.progress-bar-fill');
-    const dot = card.querySelector('.dot');
-
-    async function poll() {
-      try {
-        const res = await fetch(`/status/${jobId}`);
-        const data = await res.json();
-
-        if (!res.ok) return;
-
-        const { status, progress, error } = data;
-
-        progressFill.style.width = `${progress}%`;
-
-        if (status === 'pending') {
-          statusText.textContent = 'Pending…';
-          iconEl.textContent = '⏳';
-        } else if (status === 'downloading') {
-          statusText.textContent = 'Downloading audio…';
-          iconEl.textContent = '⬇️';
-        } else if (status === 'processing') {
-          statusText.textContent = 'Removing music…';
-          iconEl.textContent = '🎛️';
-        } else if (status === 'done') {
-          statusText.textContent = 'Done!';
-          iconEl.textContent = '✅';
-          dot.style.display = 'none';
-          progressFill.style.width = '100%';
-          card.classList.add('done');
-
-          progressArea.innerHTML = `
-            <div class="job-actions">
-              <a href="/download/${jobId}" class="btn btn-download" download>⬇ Download Vocals</a>
-            </div>`;
-
-          clearInterval(jobMap[jobId].interval);
-          checkAllDone();
-          return;
-        } else if (status === 'error') {
-          statusText.textContent = 'Failed';
-          iconEl.textContent = '❌';
-          dot.style.display = 'none';
-          card.classList.add('error-state');
-
-          progressArea.innerHTML = `
-            <div class="error-message">${escHtml(error || 'An error occurred.')}</div>
-            <div class="job-actions">
-              <button class="btn btn-retry" onclick="retryJob('${jobId}', '${escHtml(item.id)}')">Retry</button>
-            </div>`;
-
-          clearInterval(jobMap[jobId].interval);
-          checkAllDone();
-          return;
-        }
-      } catch (e) {
-        // Silent — keep polling
+    data.jobs.forEach(({ item_id, job_id }) => {
+      const item = resolvedItems.find(i => i.id === item_id);
+      const card = tempCards[item_id];
+      if (item && card) {
+        jobMap[job_id] = { item, card };
+        startPolling(job_id);
       }
-    }
-
-    poll();
-    jobMap[jobId].interval = setInterval(poll, 2000);
-  }
-
-  function checkAllDone() {
-    const all = Object.values(jobMap);
-    const finished = all.every(j => {
-      const card = j.card;
-      return card.classList.contains('done') || card.classList.contains('error-state');
     });
-    if (!finished || all.length === 0) return;
-
-    const doneCount = all.filter(j => j.card.classList.contains('done')).length;
-    const doneSection = document.getElementById('doneSection');
-    document.getElementById('doneTitle').textContent = `All Done! 🎉`;
-    document.getElementById('doneSubtitle').textContent =
-      `${doneCount} vocal track${doneCount > 1 ? 's' : ''} ready to download.`;
-    doneSection.classList.add('visible', 'fade-in-up');
-    doneSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  } catch (err) {
+    showError('Failed to start processing — network error.');
   }
+}
 
-  async function retryJob(jobId, itemId) {
-    const item = resolvedItems.find(i => i.id === itemId);
-    if (!item) return;
-
-    const { card } = jobMap[jobId];
-    card.classList.remove('error-state');
-
-    // Re-render card
-    card.innerHTML = `
-      <div class="job-card-top">
-        ${thumbEl(item.thumbnail, 'job-thumb')}
-        <div class="job-info">
-          <div class="job-title">${escHtml(item.title)}</div>
-          <div class="job-artist">${escHtml(item.artist || '')}</div>
-        </div>
-        <div class="job-status-icon">⏳</div>
+function buildJobCard(item) {
+  const card = document.createElement('div');
+  card.className = 'job-card fade-in-up';
+  card.innerHTML = `
+    <div class="job-card-top">
+      ${thumbHtml(item.thumbnail, 'job-thumb', 'job-thumb-placeholder')}
+      <div class="job-info">
+        <div class="job-title">${escHtml(item.title)}</div>
+        <div class="job-artist">${escHtml(item.artist || '')}</div>
       </div>
-      <div class="job-progress-area">
-        <div class="progress-label">
-          <div class="dot"></div>
-          <span class="status-text">Pending…</span>
-        </div>
-        <div class="progress-bar-track">
-          <div class="progress-bar-fill" style="width:0%"></div>
-        </div>
-      </div>`;
+      <div class="job-status-icon">⏳</div>
+    </div>
+    <div class="job-progress-area">
+      <div class="progress-label">
+        <div class="dot"></div>
+        <span class="status-text">Waiting…</span>
+      </div>
+      <div class="progress-bar-track">
+        <div class="progress-bar-fill" style="width:0%"></div>
+      </div>
+    </div>`;
+  return card;
+}
 
+function startPolling(jobId) {
+  const { item, card } = jobMap[jobId];
+  const iconEl      = card.querySelector('.job-status-icon');
+  const statusText  = card.querySelector('.status-text');
+  const progressFill = card.querySelector('.progress-bar-fill');
+  const progressArea = card.querySelector('.job-progress-area');
+  const dot         = card.querySelector('.dot');
+
+  async function poll() {
     try {
-      const res = await fetch('/process', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ items: [item] }),
-      });
-      const data = await res.json();
-      if (!res.ok || !data.jobs?.length) { showError('Retry failed.'); return; }
-      const newJobId = data.jobs[0].job_id;
-      delete jobMap[jobId];
-      jobMap[newJobId] = { item, card };
-      startPolling(newJobId);
-    } catch (e) {
-      showError('Retry failed — network error.');
-    }
+      const res = await fetch(`/status/${jobId}`);
+      if (!res.ok) return;
+      const { status, progress, error } = await res.json();
+
+      progressFill.style.width = `${progress}%`;
+
+      if (status === 'queued') {
+        iconEl.textContent = '⏳';
+        statusText.textContent = 'Waiting in queue…';
+        card.classList.remove('is-active');
+      } else if (status === 'downloading') {
+        iconEl.textContent = '⬇️';
+        statusText.textContent = 'Downloading audio…';
+        card.classList.add('is-active');
+      } else if (status === 'processing') {
+        iconEl.textContent = '🎛️';
+        statusText.textContent = 'Removing music…';
+      } else if (status === 'done') {
+        iconEl.textContent = '✅';
+        statusText.textContent = 'Done — saved to your device';
+        dot.style.display = 'none';
+        progressFill.style.width = '100%';
+        card.classList.add('is-done');
+        card.classList.remove('is-active');
+
+        progressArea.innerHTML = `<div class="progress-label" style="color:var(--accent)">✅ Vocals downloaded to your device</div>`;
+
+        // Auto-trigger download
+        triggerDownload(jobId);
+
+        clearInterval(jobMap[jobId].interval);
+        checkAllDone();
+        return;
+      } else if (status === 'error') {
+        iconEl.textContent = '❌';
+        dot.style.display = 'none';
+        card.classList.add('is-error');
+        card.classList.remove('is-active');
+
+        progressArea.innerHTML = `
+          <div class="error-message">${escHtml(error || 'An error occurred.')}</div>
+          <div class="job-actions">
+            <button class="btn btn-retry" onclick="retryJob('${jobId}', '${escHtml(item.id)}')">Retry</button>
+          </div>`;
+
+        clearInterval(jobMap[jobId].interval);
+        checkAllDone();
+        return;
+      }
+    } catch (e) { /* keep polling */ }
   }
 
-  // ─── Reset ────────────────────────────────────────────
-  function resetApp() {
-    resolvedItems = [];
-    selectedIds = new Set();
-    jobMap = {};
+  poll();
+  jobMap[jobId].interval = setInterval(poll, 2000);
+}
 
-    document.getElementById('urlInput').value = '';
-    document.getElementById('songList').innerHTML = '';
-    document.getElementById('jobList').innerHTML = '';
-    document.getElementById('playlistSection').classList.remove('visible', 'fade-in-up');
-    document.getElementById('queueSection').classList.remove('visible', 'fade-in-up');
-    document.getElementById('doneSection').classList.remove('visible', 'fade-in-up');
-    updateProcessBtn();
+function triggerDownload(jobId) {
+  const a = document.createElement('a');
+  a.href = `/download/${jobId}`;
+  a.download = '';
+  a.style.display = 'none';
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => document.body.removeChild(a), 500);
+}
 
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-    setTimeout(() => document.getElementById('urlInput').focus(), 400);
+function checkAllDone() {
+  const all = Object.values(jobMap);
+  if (all.length === 0) return;
+  const finished = all.every(j => j.card.classList.contains('is-done') || j.card.classList.contains('is-error'));
+  if (!finished) return;
+
+  const doneCount = all.filter(j => j.card.classList.contains('is-done')).length;
+  document.getElementById('doneTitle').textContent = `All Done! 🎉`;
+  document.getElementById('doneSubtitle').textContent =
+    `${doneCount} vocal track${doneCount !== 1 ? 's' : ''} saved to your device.`;
+  const ds = document.getElementById('doneSection');
+  ds.classList.add('visible', 'fade-in-up');
+  ds.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+async function retryJob(jobId, itemId) {
+  const item = resolvedItems.find(i => i.id === itemId);
+  if (!item) return;
+  const { card } = jobMap[jobId];
+  card.classList.remove('is-error');
+
+  card.innerHTML = `
+    <div class="job-card-top">
+      ${thumbHtml(item.thumbnail, 'job-thumb', 'job-thumb-placeholder')}
+      <div class="job-info">
+        <div class="job-title">${escHtml(item.title)}</div>
+        <div class="job-artist">${escHtml(item.artist || '')}</div>
+      </div>
+      <div class="job-status-icon">⏳</div>
+    </div>
+    <div class="job-progress-area">
+      <div class="progress-label">
+        <div class="dot"></div>
+        <span class="status-text">Waiting…</span>
+      </div>
+      <div class="progress-bar-track">
+        <div class="progress-bar-fill" style="width:0%"></div>
+      </div>
+    </div>`;
+
+  try {
+    const res = await fetch('/process', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ items: [item] }),
+    });
+    const data = await res.json();
+    if (!res.ok || !data.jobs?.length) { showError('Retry failed.'); return; }
+    const newJobId = data.jobs[0].job_id;
+    delete jobMap[jobId];
+    jobMap[newJobId] = { item, card };
+    startPolling(newJobId);
+  } catch (e) {
+    showError('Retry failed — network error.');
   }
+}
+
+// ─── Reset ────────────────────────────────────────────────────
+function resetApp() {
+  resolvedItems = []; selectedIds = new Set(); jobMap = {};
+  document.getElementById('urlInput').value = '';
+  document.getElementById('songList').innerHTML = '';
+  document.getElementById('jobList').innerHTML = '';
+  document.getElementById('playlistSection').classList.remove('visible', 'fade-in-up');
+  document.getElementById('queueSection').classList.remove('visible', 'fade-in-up');
+  document.getElementById('doneSection').classList.remove('visible', 'fade-in-up');
+  updateProcessBtn();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+  setTimeout(() => document.getElementById('urlInput').focus(), 600);
+}
 </script>
 </body>
 </html>

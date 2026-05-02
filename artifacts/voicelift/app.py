@@ -6,8 +6,8 @@ import time
 import subprocess
 import shutil
 import re
+import queue as queue_module
 from pathlib import Path
-from concurrent.futures import ThreadPoolExecutor
 from flask import Flask, request, jsonify, send_file, render_template
 from flask_cors import CORS
 import yt_dlp
@@ -19,46 +19,83 @@ PORT = int(os.environ.get("PORT", 5000))
 BASE_DIR = Path("/tmp/voicelift")
 INPUT_DIR = BASE_DIR / "input"
 OUTPUT_DIR = BASE_DIR / "output"
+STATS_FILE = BASE_DIR / "stats.json"
 
 jobs = {}
 jobs_lock = threading.Lock()
-executor = ThreadPoolExecutor(max_workers=3)
+
+# Single sequential queue — one song at a time
+job_queue = queue_module.Queue()
 
 
+# ─── Stats ────────────────────────────────────────────────────
+stats_lock = threading.Lock()
+
+def load_stats():
+    try:
+        with open(STATS_FILE) as f:
+            return json.load(f)
+    except Exception:
+        return {"songs_processed": 0, "total_time_seconds": 0, "jobs_count": 0}
+
+def increment_stats(elapsed_seconds):
+    with stats_lock:
+        s = load_stats()
+        s["songs_processed"] = s.get("songs_processed", 0) + 1
+        s["total_time_seconds"] = s.get("total_time_seconds", 0) + elapsed_seconds
+        s["jobs_count"] = s.get("jobs_count", 0) + 1
+        try:
+            with open(STATS_FILE, "w") as f:
+                json.dump(s, f)
+        except Exception:
+            pass
+
+@app.route("/stats")
+def get_stats():
+    s = load_stats()
+    jobs_count = s.get("jobs_count", 0)
+    avg_secs = (s.get("total_time_seconds", 0) / jobs_count) if jobs_count > 0 else 0
+    return jsonify({
+        "songs_processed": s.get("songs_processed", 0),
+        "avg_time_minutes": round(avg_secs / 60, 1),
+        "avg_time_seconds": int(avg_secs),
+    })
+
+
+# ─── Helpers ──────────────────────────────────────────────────
 def detect_url_type(url):
     if "spotify.com" in url:
         if "/playlist/" in url or "/album/" in url:
             return "spotify_playlist"
         return "spotify_single"
     elif "youtube.com" in url or "youtu.be" in url or "music.youtube.com" in url:
-        if "list=" in url and "playlist" in url.lower():
-            return "youtube_playlist"
         if "list=" in url:
             return "youtube_playlist"
         return "youtube_single"
     return None
-
 
 def format_duration(seconds):
     if not seconds:
         return "0:00"
     try:
         total = int(float(seconds))
-        minutes = total // 60
-        secs = total % 60
-        return f"{minutes}:{secs:02d}"
+        return f"{total // 60}:{total % 60:02d}"
     except Exception:
         return "0:00"
-
 
 def sanitize_filename(name):
     return re.sub(r'[<>:"/\\|?*]', '_', name)[:100]
 
+def update_job(job_id, **kwargs):
+    with jobs_lock:
+        if job_id in jobs:
+            jobs[job_id].update(kwargs)
 
+
+# ─── Routes ───────────────────────────────────────────────────
 @app.route("/")
 def index():
     return render_template("index.html")
-
 
 @app.route("/resolve", methods=["POST"])
 def resolve():
@@ -66,11 +103,9 @@ def resolve():
     url = (data or {}).get("url", "").strip()
     if not url:
         return jsonify({"error": "No URL provided"}), 400
-
     url_type = detect_url_type(url)
     if not url_type:
         return jsonify({"error": "Unsupported URL. Please use YouTube, YouTube Music, or Spotify links."}), 400
-
     try:
         if "spotify" in url_type:
             return resolve_spotify(url, url_type)
@@ -78,7 +113,6 @@ def resolve():
             return resolve_youtube(url, url_type)
     except Exception as e:
         return jsonify({"error": f"Failed to load URL: {str(e)}"}), 500
-
 
 def resolve_youtube(url, url_type):
     ydl_opts = {
@@ -89,7 +123,6 @@ def resolve_youtube(url, url_type):
     }
     with yt_dlp.YoutubeDL(ydl_opts) as ydl:
         info = ydl.extract_info(url, download=False)
-
     if not info:
         raise Exception("Could not extract info from URL")
 
@@ -137,25 +170,20 @@ def resolve_youtube(url, url_type):
             }],
         })
 
-
 def resolve_spotify(url, url_type):
     save_file = f"/tmp/spotdl_{uuid.uuid4()}.spotdl"
     try:
         result = subprocess.run(
             ["spotdl", "save", url, "--save-file", save_file],
-            capture_output=True,
-            text=True,
-            timeout=120,
+            capture_output=True, text=True, timeout=120,
         )
         if not os.path.exists(save_file):
             raise Exception(f"spotdl failed: {result.stderr[-400:]}")
-
         with open(save_file) as f:
             data = json.load(f)
     finally:
         if os.path.exists(save_file):
             os.remove(save_file)
-
     if not data:
         raise Exception("No tracks found at this Spotify URL")
 
@@ -188,7 +216,6 @@ def resolve_spotify(url, url_type):
         "items": items,
     })
 
-
 @app.route("/process", methods=["POST"])
 def process():
     data = request.get_json()
@@ -201,28 +228,71 @@ def process():
         job_id = str(uuid.uuid4())
         with jobs_lock:
             jobs[job_id] = {
-                "status": "pending",
+                "status": "queued",
                 "progress": 0,
                 "error": None,
                 "output_file": None,
                 "title": item.get("title", "Unknown"),
                 "created_at": time.time(),
             }
-        executor.submit(process_item, job_id, item)
+        job_queue.put((job_id, item))
         job_results.append({"item_id": item.get("id", ""), "job_id": job_id})
 
     return jsonify({"jobs": job_results})
 
-
-def update_job(job_id, **kwargs):
+@app.route("/status/<job_id>", methods=["GET"])
+def get_status(job_id):
     with jobs_lock:
-        if job_id in jobs:
-            jobs[job_id].update(kwargs)
+        job = jobs.get(job_id)
+    if not job:
+        return jsonify({"error": "Job not found"}), 404
+    return jsonify({
+        "status": job["status"],
+        "progress": job["progress"],
+        "error": job.get("error"),
+    })
 
+@app.route("/download/<job_id>", methods=["GET"])
+def download_file(job_id):
+    with jobs_lock:
+        job = jobs.get(job_id)
+    if not job or job["status"] != "done":
+        return jsonify({"error": "File not ready"}), 404
+
+    output_file = job.get("output_file")
+    if not output_file or not Path(output_file).exists():
+        return jsonify({"error": "File not found"}), 404
+
+    title = job.get("title", "vocals")
+    safe_title = sanitize_filename(title)
+    dl_name = f"{safe_title} (vocals).mp3"
+
+    def cleanup():
+        time.sleep(10)
+        shutil.rmtree(str(INPUT_DIR / job_id), ignore_errors=True)
+        shutil.rmtree(str(Path(output_file).parent), ignore_errors=True)
+        with jobs_lock:
+            jobs.pop(job_id, None)
+
+    threading.Thread(target=cleanup, daemon=True).start()
+    return send_file(output_file, as_attachment=True, download_name=dl_name, mimetype="audio/mpeg")
+
+
+# ─── Sequential Worker ────────────────────────────────────────
+def queue_worker():
+    while True:
+        job_id, item = job_queue.get()
+        try:
+            process_item(job_id, item)
+        except Exception as e:
+            update_job(job_id, status="error", progress=0, error=str(e))
+        finally:
+            job_queue.task_done()
 
 def process_item(job_id, item):
     job_input_dir = INPUT_DIR / job_id
     job_output_dir = OUTPUT_DIR / job_id
+    started_at = time.time()
 
     try:
         job_input_dir.mkdir(parents=True, exist_ok=True)
@@ -277,15 +347,22 @@ def process_item(job_id, item):
         audio = AudioSegment.from_wav(str(vocals_wav))
         audio.export(str(mp3_path), format="mp3", bitrate="320k")
 
+        # Clean input file immediately — output kept until download
+        shutil.rmtree(str(job_input_dir), ignore_errors=True)
+        try:
+            vocals_wav.unlink()
+        except Exception:
+            pass
+
+        elapsed = time.time() - started_at
+        increment_stats(elapsed)
+
         update_job(job_id, status="done", progress=100, output_file=str(mp3_path))
 
     except Exception as e:
         update_job(job_id, status="error", progress=0, error=str(e))
-        try:
-            shutil.rmtree(str(job_input_dir), ignore_errors=True)
-        except Exception:
-            pass
-
+        shutil.rmtree(str(job_input_dir), ignore_errors=True)
+        shutil.rmtree(str(job_output_dir), ignore_errors=True)
 
 def download_youtube(job_id, url, output_dir):
     output_template = str(output_dir / "%(title)s.%(ext)s")
@@ -300,19 +377,15 @@ def download_youtube(job_id, url, output_dir):
     }
     with yt_dlp.YoutubeDL(ydl_opts) as ydl:
         ydl.download([url])
-
     for f in output_dir.iterdir():
         if f.suffix.lower() in (".wav", ".mp3", ".webm", ".m4a", ".opus", ".ogg"):
             return str(f)
     return None
 
-
 def download_spotify(job_id, url, output_dir):
-    result = subprocess.run(
+    subprocess.run(
         ["spotdl", "--output", str(output_dir), "--format", "wav", url],
-        capture_output=True,
-        text=True,
-        timeout=300,
+        capture_output=True, text=True, timeout=300,
     )
     for f in output_dir.iterdir():
         if f.suffix.lower() in (".wav", ".mp3"):
@@ -320,48 +393,7 @@ def download_spotify(job_id, url, output_dir):
     return None
 
 
-@app.route("/status/<job_id>", methods=["GET"])
-def get_status(job_id):
-    with jobs_lock:
-        job = jobs.get(job_id)
-    if not job:
-        return jsonify({"error": "Job not found"}), 404
-    return jsonify({
-        "status": job["status"],
-        "progress": job["progress"],
-        "error": job.get("error"),
-    })
-
-
-@app.route("/download/<job_id>", methods=["GET"])
-def download_file(job_id):
-    with jobs_lock:
-        job = jobs.get(job_id)
-    if not job or job["status"] != "done":
-        return jsonify({"error": "File not ready"}), 404
-
-    output_file = job.get("output_file")
-    if not output_file or not Path(output_file).exists():
-        return jsonify({"error": "File not found"}), 404
-
-    title = job.get("title", "vocals")
-    safe_title = sanitize_filename(title)
-    dl_name = f"{safe_title} (vocals).mp3"
-
-    def cleanup():
-        time.sleep(10)
-        parent = Path(output_file).parent
-        shutil.rmtree(str(parent), ignore_errors=True)
-        input_dir = INPUT_DIR / job_id
-        shutil.rmtree(str(input_dir), ignore_errors=True)
-        with jobs_lock:
-            jobs.pop(job_id, None)
-
-    threading.Thread(target=cleanup, daemon=True).start()
-
-    return send_file(output_file, as_attachment=True, download_name=dl_name, mimetype="audio/mpeg")
-
-
+# ─── Cleanup thread ───────────────────────────────────────────
 def cleanup_old_jobs():
     while True:
         try:
@@ -378,9 +410,13 @@ def cleanup_old_jobs():
             pass
 
 
-threading.Thread(target=cleanup_old_jobs, daemon=True).start()
-
 if __name__ == "__main__":
     INPUT_DIR.mkdir(parents=True, exist_ok=True)
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+
+    worker_thread = threading.Thread(target=queue_worker, daemon=True)
+    worker_thread.start()
+
+    threading.Thread(target=cleanup_old_jobs, daemon=True).start()
+
     app.run(host="0.0.0.0", port=PORT, debug=False)
