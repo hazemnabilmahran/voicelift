@@ -987,16 +987,16 @@ function startPolling(jobId) {
         card.classList.add('is-done');
         card.classList.remove('is-active');
 
-        const safeTitle = escHtml(item.title || 'vocals');
-        const dlUrl = `/download/${jobId}`;
+        // Use raw title for filename — escHtml would corrupt it (e.g. & → &amp;)
+        const rawTitle = item.title || 'vocals';
         progressArea.innerHTML = `
           <div class="progress-label" style="color:var(--accent);margin-bottom:8px">✅ Vocals ready</div>
           <div class="job-actions">
-            <a class="btn btn-download" href="${dlUrl}" download="${safeTitle}.mp3" type="audio/mpeg">⬇ Download</a>
+            <button class="btn btn-download" onclick="triggerDownload('${jobId}', ${JSON.stringify(rawTitle)})">⬇ Download</button>
           </div>`;
 
-        // Auto-click a fresh <a> element every time — never reuse
-        triggerDownload(dlUrl, safeTitle + '.mp3');
+        // Auto-trigger — fresh <a> every time, never reused
+        triggerDownload(jobId, rawTitle);
 
         clearInterval(jobMap[jobId].interval);
         checkAllDone();
@@ -1025,28 +1025,21 @@ function startPolling(jobId) {
 }
 
 // ─── Download helper ─────────────────────────────────────────────────────────
-// fetch() → blob URL → fresh <a>.click() works without a user gesture.
-// Plain href clicks are blocked by browsers when called from setInterval.
-// The visible "⬇ Download" button is always shown as a manual fallback.
-async function triggerDownload(url, filename) {
-  try {
-    const res = await fetch(url);
-    if (!res.ok) return;
-    const blob = await res.blob();
-    const blobUrl = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = blobUrl;
-    a.download = filename || 'vocals.mp3';
-    a.style.cssText = 'display:none;position:absolute;left:-9999px;';
-    document.body.appendChild(a);
-    a.click();
-    setTimeout(() => {
-      try { document.body.removeChild(a); } catch (_) {}
-      URL.revokeObjectURL(blobUrl);
-    }, 2000);
-  } catch (e) {
-    // Silent — user can always click the visible ⬇ Download button on the card
-  }
+// Always creates a BRAND NEW <a> — never reused across songs.
+// Called automatically when a song finishes, and again if the user clicks
+// the "⬇ Download" button on the card (which serves as a manual fallback).
+function triggerDownload(jobId, title) {
+  const filename = (title || 'vocals').replace(/[/\\:*?"<>|]/g, '_') + '.mp3';
+  const a = document.createElement('a');
+  a.href = '/download/' + jobId;
+  a.download = filename;
+  a.type = 'audio/mpeg';
+  a.style.cssText = 'display:none;position:absolute;left:-9999px;';
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(function() {
+    try { document.body.removeChild(a); } catch (_) {}
+  }, 1000);
 }
 
 function checkAllDone() {
