@@ -1010,8 +1010,13 @@ async function handleFileUpload(input) {
     const res = await fetch('/upload', { method: 'POST', body: form });
     const data = await res.json();
     if (!res.ok) { showError(data.error || 'Upload failed.'); return; }
-    resolvedItems = data.items;
-    renderSongList(data);
+    resolvedItems = data.items || [];
+    selectedIds = new Set(resolvedItems.map(i => i.id));
+    document.getElementById('playlistName').textContent = resolvedItems[0]?.title || 'Uploaded File';
+    document.getElementById('playlistCount').textContent =
+      `${resolvedItems.length} track${resolvedItems.length !== 1 ? 's' : ''}`;
+    renderSongList();
+    updateProcessBtn();
     document.getElementById('playlistSection').classList.add('visible', 'fade-in-up');
     document.getElementById('playlistSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
   } catch (e) {
