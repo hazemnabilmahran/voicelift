@@ -7,10 +7,12 @@ import subprocess
 import shutil
 import re
 import queue as queue_module
+import urllib.request
 from pathlib import Path
 from flask import Flask, request, jsonify, send_file, render_template
 from flask_cors import CORS
 import yt_dlp
+from mutagen.id3 import ID3, TIT2, TPE1, TALB, APIC, ID3NoHeaderError
 
 app = Flask(__name__)
 CORS(app)
@@ -199,6 +201,7 @@ def resolve_spotify(url, url_type):
             "id": str(uuid.uuid4()),
             "title": song.get("name", "Unknown"),
             "artist": artist,
+            "album": song.get("album_name", ""),
             "duration": format_duration(duration_ms / 1000),
             "thumbnail": song.get("cover_url", ""),
             "url": song.get("url", url),
@@ -233,6 +236,9 @@ def process():
                 "error": None,
                 "output_file": None,
                 "title": item.get("title", "Unknown"),
+                "artist": item.get("artist", ""),
+                "album": item.get("album", ""),
+                "thumbnail": item.get("thumbnail", ""),
                 "created_at": time.time(),
             }
         job_queue.put((job_id, item))
@@ -265,7 +271,7 @@ def download_file(job_id):
 
     title = job.get("title", "vocals")
     safe_title = sanitize_filename(title)
-    dl_name = f"{safe_title} (vocals).mp3"
+    dl_name = f"{safe_title}.mp3"
 
     def cleanup():
         time.sleep(10)
@@ -341,11 +347,20 @@ def process_item(job_id, item):
             raise Exception("Vocals file not found after processing")
 
         safe_title = sanitize_filename(title)
-        mp3_path = job_output_dir / f"{safe_title} (vocals).mp3"
+        mp3_path = job_output_dir / f"{safe_title}.mp3"
 
         from pydub import AudioSegment
         audio = AudioSegment.from_wav(str(vocals_wav))
         audio.export(str(mp3_path), format="mp3", bitrate="320k")
+
+        # Embed ID3 metadata + album art
+        embed_metadata(
+            mp3_path,
+            title=item.get("title", ""),
+            artist=item.get("artist", ""),
+            album=item.get("album", ""),
+            thumbnail_url=item.get("thumbnail", ""),
+        )
 
         # Clean input file immediately — output kept until download
         shutil.rmtree(str(job_input_dir), ignore_errors=True)
@@ -363,6 +378,35 @@ def process_item(job_id, item):
         update_job(job_id, status="error", progress=0, error=str(e))
         shutil.rmtree(str(job_input_dir), ignore_errors=True)
         shutil.rmtree(str(job_output_dir), ignore_errors=True)
+
+def embed_metadata(mp3_path, title, artist, album, thumbnail_url):
+    """Write ID3 tags and embed cover art into the MP3."""
+    try:
+        try:
+            tags = ID3(str(mp3_path))
+        except ID3NoHeaderError:
+            tags = ID3()
+        if title:
+            tags["TIT2"] = TIT2(encoding=3, text=title)
+        if artist:
+            tags["TPE1"] = TPE1(encoding=3, text=artist)
+        if album:
+            tags["TALB"] = TALB(encoding=3, text=album)
+        if thumbnail_url:
+            try:
+                req = urllib.request.Request(thumbnail_url, headers={"User-Agent": "Mozilla/5.0"})
+                with urllib.request.urlopen(req, timeout=10) as r:
+                    cover_data = r.read()
+                mime = "image/jpeg"
+                if thumbnail_url.lower().endswith(".png"):
+                    mime = "image/png"
+                tags["APIC"] = APIC(encoding=3, mime=mime, type=3, desc="Cover", data=cover_data)
+            except Exception:
+                pass
+        tags.save(str(mp3_path))
+    except Exception:
+        pass  # Never fail the job over metadata
+
 
 def download_youtube(job_id, url, output_dir):
     output_template = str(output_dir / "%(title)s.%(ext)s")

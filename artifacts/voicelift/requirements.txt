@@ -7,4 +7,5 @@ torch
 torchaudio
 pydub
 soundfile
+mutagen
 python-dotenv

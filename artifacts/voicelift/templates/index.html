@@ -1011,14 +1011,31 @@ function startPolling(jobId) {
   jobMap[jobId].interval = setInterval(poll, 2000);
 }
 
+// Download queue — ensures browsers don't block sequential downloads
+const _dlQueue = [];
+let _dlBusy = false;
+
 function triggerDownload(jobId) {
-  const a = document.createElement('a');
-  a.href = `/download/${jobId}`;
-  a.download = '';
-  a.style.display = 'none';
-  document.body.appendChild(a);
-  a.click();
-  setTimeout(() => document.body.removeChild(a), 500);
+  _dlQueue.push(jobId);
+  _processDownloadQueue();
+}
+
+function _processDownloadQueue() {
+  if (_dlBusy || _dlQueue.length === 0) return;
+  _dlBusy = true;
+  const jobId = _dlQueue.shift();
+  // Use a hidden iframe — works reliably for sequential downloads
+  // without requiring a user gesture for each one.
+  const iframe = document.createElement('iframe');
+  iframe.style.cssText = 'display:none;width:0;height:0;border:0;position:absolute;';
+  iframe.src = `/download/${jobId}`;
+  document.body.appendChild(iframe);
+  // Allow enough time for the browser to start the download before next
+  setTimeout(() => {
+    document.body.removeChild(iframe);
+    _dlBusy = false;
+    _processDownloadQueue();
+  }, 3000);
 }
 
 function checkAllDone() {
