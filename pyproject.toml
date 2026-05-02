@@ -9,6 +9,7 @@ dependencies = [
     "flask-cors>=6.0.2",
     "pydub>=0.25.1",
     "python-dotenv>=1.2.2",
+    "soundfile>=0.13.1",
     "spotdl>=4.4.4",
     "torch>=2.11.0",
     "torchaudio>=2.11.0",

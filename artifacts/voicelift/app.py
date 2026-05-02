@@ -246,7 +246,7 @@ def process_item(job_id, item):
 
         result = subprocess.run(
             [
-                "python", "-m", "demucs",
+                "python", "/home/runner/workspace/artifacts/voicelift/demucs_runner.py",
                 "--two-stems=vocals",
                 "-n", "htdemucs",
                 "-o", str(job_output_dir),

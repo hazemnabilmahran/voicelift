@@ -6,4 +6,5 @@ spotdl
 torch
 torchaudio
 pydub
+soundfile
 python-dotenv
