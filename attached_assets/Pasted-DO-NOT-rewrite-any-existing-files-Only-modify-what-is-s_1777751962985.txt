@@ -1,0 +1,132 @@
+DO NOT rewrite any existing files.
+Only modify what is specified below.
+
+════════════════════════════════════
+MAKE THE APP PLAYLIST-FIRST
+════════════════════════════════════
+
+Change the app behavior so it is focused on PLAYLIST processing only.
+
+1. INPUT BEHAVIOR
+
+- The app should EXPECT playlist URLs by default.
+- Supported:
+  - YouTube playlists
+  - YouTube Music playlists
+  - Spotify playlists
+
+If user pastes a single song:
+- Still allow it
+- But treat it as a playlist with 1 item
+
+════════════════════════════════════
+2. PLAYLIST UI IMPROVEMENTS
+════════════════════════════════════
+
+After resolving the playlist:
+
+- Show:
+  Playlist name
+  Total number of songs
+
+- Add controls:
+  [Select All]
+  [Deselect All]
+  [Process Selected Only]
+
+- Each song card must include:
+  - Checkbox
+  - Title
+  - Artist
+  - Duration
+  - Thumbnail
+
+- Add a counter:
+  "X songs selected"
+
+════════════════════════════════════
+3. STRICT SEQUENTIAL PROCESSING
+════════════════════════════════════
+
+Process songs ONE BY ONE only.
+
+For each selected song:
+
+STEP 1: Download audio
+STEP 2: Run Demucs (remove music, keep vocals)
+STEP 3: Prepare MP3
+STEP 4: Trigger download immediately
+STEP 5: DELETE all temp files
+STEP 6: Move to next song
+
+Rules:
+- No parallel processing
+- Only one active job at a time
+- Queue system required
+
+════════════════════════════════════
+4. AUTO DOWNLOAD (FIXED)
+════════════════════════════════════
+
+- Before starting:
+  Show button: "Start Processing & Enable Downloads"
+
+- Only after user clicks:
+  start queue
+
+- For each finished song:
+  trigger download via hidden <a> element
+
+- Add delay between downloads: 1.5 seconds
+
+════════════════════════════════════
+5. QUEUE UI (IMPORTANT)
+════════════════════════════════════
+
+Each song should have a status:
+
+⏳ Waiting  
+⬇️ Downloading  
+🎛️ Removing music  
+✅ Downloaded  
+❌ Error  
+
+Also show:
+"Processing song X of Y"
+
+════════════════════════════════════
+6. MEMORY + STORAGE OPTIMIZATION
+════════════════════════════════════
+
+After each song:
+- Delete input file
+- Delete Demucs output
+- Keep NOTHING on server
+
+This is critical for large playlists (100+ songs)
+
+════════════════════════════════════
+7. LARGE PLAYLIST HANDLING
+════════════════════════════════════
+
+If playlist > 50 songs:
+
+- Show warning:
+"This playlist is large. Processing may take time."
+
+- Still allow processing
+
+════════════════════════════════════
+8. OPTIONAL (BUT IMPORTANT)
+════════════════════════════════════
+
+Add:
+"Download All as ZIP" button (after all done)
+
+════════════════════════════════════
+GOAL
+════════════════════════════════════
+
+The app should feel like:
+
+Paste playlist → pick songs → press one button → songs download one by one without music.

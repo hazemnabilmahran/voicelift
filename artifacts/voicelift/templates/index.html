@@ -1037,34 +1037,49 @@ function buildJobCard(item) {
   return card;
 }
 
+// Adaptive poll intervals — reduce server load when nothing is happening
+const POLL_MS = { queued: 5000, downloading: 3000, processing: 2000, default: 3000 };
+
 function startPolling(jobId) {
   const { item, card } = jobMap[jobId];
-  const iconEl      = card.querySelector('.job-status-icon');
-  const statusText  = card.querySelector('.status-text');
+  // Cache every DOM ref once — never re-query during polling
+  const iconEl       = card.querySelector('.job-status-icon');
+  const statusText   = card.querySelector('.status-text');
   const progressFill = card.querySelector('.progress-bar-fill');
   const progressArea = card.querySelector('.job-progress-area');
-  const dot         = card.querySelector('.dot');
+  const dot          = card.querySelector('.dot');
+
+  let stopped = false;
 
   async function poll() {
+    if (stopped) return;
     try {
       const res = await fetch(`/status/${jobId}`);
-      if (!res.ok) return;
+      if (!res.ok) { scheduleNext('default'); return; }
       const { status, progress, error } = await res.json();
 
+      // Single style mutation — browser batches into one reflow
       progressFill.style.width = `${progress}%`;
 
       if (status === 'queued') {
         iconEl.textContent = '⏳';
         statusText.textContent = 'Waiting in queue…';
         card.classList.remove('is-active');
+        scheduleNext('queued');
+
       } else if (status === 'downloading') {
         iconEl.textContent = '⬇️';
         statusText.textContent = 'Downloading audio…';
         card.classList.add('is-active');
+        scheduleNext('downloading');
+
       } else if (status === 'processing') {
         iconEl.textContent = '🎛️';
         statusText.textContent = 'Removing music…';
+        scheduleNext('processing');
+
       } else if (status === 'done') {
+        stopped = true;
         iconEl.textContent = '✅';
         statusText.textContent = 'Done — saving to your device…';
         dot.style.display = 'none';
@@ -1072,7 +1087,6 @@ function startPolling(jobId) {
         card.classList.add('is-done');
         card.classList.remove('is-active');
 
-        // Store jobId + title as data attrs — avoids quote-collision in onclick
         const rawTitle = item.title || 'vocals';
         progressArea.innerHTML = `
           <div class="progress-label" style="color:var(--accent);margin-bottom:8px">✅ Vocals ready</div>
@@ -1083,13 +1097,11 @@ function startPolling(jobId) {
               onclick="triggerDownload(this.dataset.jobid, this.dataset.title)">⬇ Download</button>
           </div>`;
 
-        // Auto-trigger — fresh <a> every time, never reused
-        triggerDownload(jobId, rawTitle);
-
-        clearInterval(jobMap[jobId].interval);
+        if (downloadsAllowed) triggerDownload(jobId, rawTitle);
         checkAllDone();
-        return;
+
       } else if (status === 'error') {
+        stopped = true;
         iconEl.textContent = '❌';
         dot.style.display = 'none';
         card.classList.add('is-error');
@@ -1101,15 +1113,16 @@ function startPolling(jobId) {
             <button class="btn btn-retry" onclick="retryJob('${jobId}', '${escHtml(item.id)}')">Retry</button>
           </div>`;
 
-        clearInterval(jobMap[jobId].interval);
         checkAllDone();
-        return;
       }
-    } catch (e) { /* keep polling */ }
+    } catch (e) { scheduleNext('default'); /* network hiccup — keep going */ }
   }
 
-  poll();
-  jobMap[jobId].interval = setInterval(poll, 2000);
+  function scheduleNext(statusKey) {
+    if (!stopped) setTimeout(poll, POLL_MS[statusKey] ?? POLL_MS.default);
+  }
+
+  poll(); // first call immediately
 }
 
 // ─── Download helper ─────────────────────────────────────────────────────────

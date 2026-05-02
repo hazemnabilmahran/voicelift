@@ -312,12 +312,15 @@ def queue_worker():
 def process_item(job_id, item):
     job_input_dir = INPUT_DIR / job_id
     job_output_dir = OUTPUT_DIR / job_id
+    demucs_out_dir = job_output_dir / "demucs"   # isolated subdir for demucs
     started_at = time.time()
 
     try:
         job_input_dir.mkdir(parents=True, exist_ok=True)
         job_output_dir.mkdir(parents=True, exist_ok=True)
+        demucs_out_dir.mkdir(parents=True, exist_ok=True)
 
+        # ── Stage 1: Download ──────────────────────────────────
         update_job(job_id, status="downloading", progress=10)
 
         url = item.get("url", "")
@@ -332,42 +335,66 @@ def process_item(job_id, item):
         if not audio_file or not Path(audio_file).exists():
             raise Exception("Download failed — audio file not found")
 
-        update_job(job_id, status="processing", progress=40)
+        update_job(job_id, status="processing", progress=35)
 
-        result = subprocess.run(
+        # ── Stage 2: Separate (Demucs) ─────────────────────────
+        # Stream stderr so it is never buffered in Python RAM
+        proc = subprocess.Popen(
             [
                 "python", "/home/runner/workspace/artifacts/voicelift/demucs_runner.py",
                 "--two-stems=vocals",
                 "-n", "htdemucs",
-                "-o", str(job_output_dir),
+                "-o", str(demucs_out_dir),
                 str(audio_file),
             ],
-            capture_output=True,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.PIPE,
             text=True,
-            timeout=1200,
         )
 
-        if result.returncode != 0:
-            raise Exception(f"Separation failed: {result.stderr[-600:]}")
+        # Free the input file from disk the moment Demucs has started
+        # (Demucs has already loaded it; nothing else needs it)
+        shutil.rmtree(str(job_input_dir), ignore_errors=True)
 
-        update_job(job_id, progress=85)
+        update_job(job_id, progress=45)
 
+        stderr_tail = []
+        for line in proc.stderr:
+            stderr_tail.append(line)
+            if len(stderr_tail) > 40:       # keep only last 40 lines
+                stderr_tail.pop(0)
+
+        proc.wait(timeout=1200)
+        if proc.returncode != 0:
+            raise Exception(f"Separation failed: {''.join(stderr_tail[-20:])[-600:]}")
+
+        update_job(job_id, progress=82)
+
+        # ── Stage 3: Locate vocals.wav ─────────────────────────
         vocals_wav = None
-        for wav in job_output_dir.rglob("vocals.wav"):
+        for wav in demucs_out_dir.rglob("vocals.wav"):
             vocals_wav = wav
             break
 
         if not vocals_wav:
             raise Exception("Vocals file not found after processing")
 
+        # ── Stage 4: Convert to MP3, then free WAV immediately ─
         safe_title = sanitize_filename(title)
         mp3_path = job_output_dir / f"{safe_title}.mp3"
 
         from pydub import AudioSegment
         audio = AudioSegment.from_wav(str(vocals_wav))
         audio.export(str(mp3_path), format="mp3", bitrate="320k")
+        del audio   # release pydub buffer immediately
 
-        # Embed ID3 metadata + album art
+        # Delete the entire demucs working directory (vocals.wav, no_vocals.wav,
+        # model cache temps) — only the final MP3 stays on disk
+        shutil.rmtree(str(demucs_out_dir), ignore_errors=True)
+
+        update_job(job_id, progress=92)
+
+        # ── Stage 5: Embed metadata ────────────────────────────
         embed_metadata(
             mp3_path,
             title=item.get("title", ""),
@@ -375,13 +402,6 @@ def process_item(job_id, item):
             album=item.get("album", ""),
             thumbnail_url=item.get("thumbnail", ""),
         )
-
-        # Clean input file immediately — output kept until download
-        shutil.rmtree(str(job_input_dir), ignore_errors=True)
-        try:
-            vocals_wav.unlink()
-        except Exception:
-            pass
 
         elapsed = time.time() - started_at
         increment_stats(elapsed)

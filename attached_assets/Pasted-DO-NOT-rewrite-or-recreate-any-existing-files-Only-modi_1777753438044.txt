@@ -1,0 +1,136 @@
+DO NOT rewrite or recreate any existing files.
+Only modify what is specified below.
+Keep everything else exactly as it is.
+
+════════════════════════════════════
+PERFORMANCE + SPEED OPTIMIZATION (CRITICAL)
+════════════════════════════════════
+
+Goal:
+Make the app significantly faster, smoother, and low-memory usage
+while keeping current functionality (music removal + download unchanged).
+
+════════════════════════════════════
+1. SEQUENTIAL LIGHTWEIGHT PROCESSING
+════════════════════════════════════
+
+- Keep strict ONE SONG AT A TIME processing (no parallel execution)
+- After EACH song is finished:
+  - Immediately free all memory buffers
+  - Delete temporary files
+  - Clear any audio context or processing objects
+  - Move to next song only after cleanup
+
+════════════════════════════════════
+2. MAIN THREAD PROTECTION
+════════════════════════════════════
+
+Move ALL heavy processing away from UI thread:
+
+- Use Web Workers for any frontend-heavy operations
+- UI thread must ONLY handle:
+  - buttons
+  - progress display
+  - status updates
+
+Never block UI thread with:
+- audio decoding
+- file manipulation
+- playlist parsing
+
+════════════════════════════════════
+3. STREAM-BASED PROCESSING (NO FULL LOAD)
+════════════════════════════════════
+
+Do NOT load full audio files into memory at once.
+
+Instead:
+- Process audio in small chunks (streaming approach)
+- Avoid storing full audio buffers in RAM
+- Release chunks immediately after processing
+
+════════════════════════════════════
+4. MEMORY CLEANUP AFTER EACH SONG
+════════════════════════════════════
+
+After each processed song:
+
+- Destroy audio nodes
+- Clear buffers
+- Remove references to file objects
+- Force garbage-friendly cleanup pattern
+
+Ensure:
+"No leftover memory from previous song"
+
+════════════════════════════════════
+5. LIGHTWEIGHT AUDIO HANDLING
+════════════════════════════════════
+
+- Use ONE AudioContext per session (reuse it)
+- Do NOT create new AudioContext per song
+- Close or suspend unused audio processing when idle
+
+════════════════════════════════════
+6. LAZY LOADING EVERYTHING
+════════════════════════════════════
+
+Only load when needed:
+
+- Playlist data
+- Audio files
+- UI components
+- Processing modules
+
+Do NOT preload entire playlist or files.
+
+════════════════════════════════════
+7. OPTIMIZED QUEUE SYSTEM
+════════════════════════════════════
+
+Maintain queue behavior:
+
+- Process song → cleanup → next song
+- Never hold more than 1 active processing job in memory
+- Keep queue metadata only (not files)
+
+════════════════════════════════════
+8. UI PERFORMANCE RULES
+════════════════════════════════════
+
+- No heavy animations
+- No continuous rendering loops
+- No real-time waveform visualization
+- Use simple DOM updates only
+
+════════════════════════════════════
+9. FAST USER EXPERIENCE GOAL
+════════════════════════════════════
+
+The app should feel like:
+
+- Instant response when clicking buttons
+- No freezing during processing
+- Smooth progress updates
+- Continuous flow between songs
+
+════════════════════════════════════
+10. KEEP CORE FUNCTIONALITY
+════════════════════════════════════
+
+DO NOT change:
+- Music removal logic
+- Download behavior
+- File naming
+- Playlist system
+
+Only improve performance and memory usage.
+
+════════════════════════════════════
+RESULT GOAL
+════════════════════════════════════
+
+- Faster processing per song
+- No UI lag
+- Minimal RAM usage
+- Stable performance even with large playlists
