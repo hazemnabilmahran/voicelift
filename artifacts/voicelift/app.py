@@ -262,8 +262,9 @@ def get_status(job_id):
 def download_file(job_id):
     with jobs_lock:
         job = jobs.get(job_id)
-    if not job or job["status"] != "done":
-        return jsonify({"error": "File not ready"}), 404
+
+    if not job:
+        return jsonify({"error": "Job not found"}), 404
 
     output_file = job.get("output_file")
     if not output_file or not Path(output_file).exists():
@@ -273,15 +274,28 @@ def download_file(job_id):
     safe_title = sanitize_filename(title)
     dl_name = f"{safe_title}.mp3"
 
-    def cleanup():
-        time.sleep(10)
-        shutil.rmtree(str(INPUT_DIR / job_id), ignore_errors=True)
-        shutil.rmtree(str(Path(output_file).parent), ignore_errors=True)
-        with jobs_lock:
-            jobs.pop(job_id, None)
+    try:
+        def cleanup():
+            time.sleep(30)
+            shutil.rmtree(str(INPUT_DIR / job_id), ignore_errors=True)
+            shutil.rmtree(str(Path(output_file).parent), ignore_errors=True)
+            with jobs_lock:
+                jobs.pop(job_id, None)
 
-    threading.Thread(target=cleanup, daemon=True).start()
-    return send_file(output_file, as_attachment=True, download_name=dl_name, mimetype="audio/mpeg")
+        threading.Thread(target=cleanup, daemon=True).start()
+
+        response = send_file(
+            output_file,
+            mimetype="audio/mpeg",
+            as_attachment=True,
+            download_name=dl_name,
+        )
+        response.headers["Access-Control-Allow-Origin"] = "*"
+        response.headers["Access-Control-Expose-Headers"] = "Content-Disposition"
+        response.headers["Content-Disposition"] = f'attachment; filename="{dl_name}"'
+        return response
+    except Exception as e:
+        return jsonify({"error": f"Failed to send file: {str(e)}"}), 500
 
 
 # ─── Sequential Worker ────────────────────────────────────────

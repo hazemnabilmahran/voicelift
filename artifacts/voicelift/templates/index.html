@@ -1025,23 +1025,27 @@ function startPolling(jobId) {
 }
 
 // ─── Download helper ─────────────────────────────────────────────────────────
-// Creates a FRESH <a> element every call — never reused across songs.
-// Falls back gracefully: the visible "⬇ Download" button on each card
-// serves as the manual fallback if the browser blocks the auto-click.
-function triggerDownload(url, filename) {
+// fetch() → blob URL → fresh <a>.click() works without a user gesture.
+// Plain href clicks are blocked by browsers when called from setInterval.
+// The visible "⬇ Download" button is always shown as a manual fallback.
+async function triggerDownload(url, filename) {
   try {
+    const res = await fetch(url);
+    if (!res.ok) return;
+    const blob = await res.blob();
+    const blobUrl = URL.createObjectURL(blob);
     const a = document.createElement('a');
-    a.href = url;
+    a.href = blobUrl;
     a.download = filename || 'vocals.mp3';
-    a.type = 'audio/mpeg';
     a.style.cssText = 'display:none;position:absolute;left:-9999px;';
     document.body.appendChild(a);
     a.click();
     setTimeout(() => {
       try { document.body.removeChild(a); } catch (_) {}
-    }, 1000);
+      URL.revokeObjectURL(blobUrl);
+    }, 2000);
   } catch (e) {
-    // Silent — user can always click the visible Download button
+    // Silent — user can always click the visible ⬇ Download button on the card
   }
 }
 
