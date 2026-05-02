@@ -671,7 +671,7 @@
 <div id="app">
 
   <div class="app-section-title">Extract Vocals</div>
-  <div class="app-section-sub">Paste a YouTube or Spotify link below to get started</div>
+  <div class="app-section-sub">Paste a link — or type any song name to search</div>
 
   <div class="error-banner" id="errorBanner">
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -682,10 +682,10 @@
 
   <div class="url-input-wrapper">
     <input
-      type="url"
+      type="text"
       class="url-input"
       id="urlInput"
-      placeholder="Paste a YouTube, YouTube Music, or Spotify link…"
+      placeholder="Paste a YouTube / Spotify link, or type a song name…"
       autocomplete="off"
       spellcheck="false"
     />
@@ -707,6 +707,10 @@
     <div class="badge">
       <svg viewBox="0 0 24 24" fill="#1db954"><path d="M12 0C5.37 0 0 5.37 0 12s5.37 12 12 12 12-5.37 12-12S18.63 0 12 0zm5.56 17.3a.75.75 0 0 1-1.03.25c-2.82-1.72-6.38-2.11-10.57-1.16a.75.75 0 0 1-.34-1.46c4.58-1.05 8.51-.6 11.69 1.33a.75.75 0 0 1 .25 1.04zm1.48-3.3a.94.94 0 0 1-1.29.31c-3.23-1.98-8.15-2.56-11.97-1.4a.94.94 0 0 1-.52-1.8c4.36-1.32 9.78-.68 13.47 1.6a.94.94 0 0 1 .31 1.29zm.13-3.44c-3.87-2.3-10.25-2.51-13.94-1.39a1.12 1.12 0 1 1-.65-2.15c4.24-1.28 11.28-1.03 15.73 1.61a1.12 1.12 0 0 1-1.14 1.93z"/></svg>
       Spotify
+    </div>
+    <div class="badge">
+      <svg viewBox="0 0 24 24" fill="var(--accent)"><circle cx="11" cy="11" r="8" stroke="currentColor" stroke-width="2" fill="none"/><line x1="21" y1="21" x2="16.65" y2="16.65" stroke="currentColor" stroke-width="2"/></svg>
+      Song Name Search
     </div>
   </div>
 
@@ -888,7 +892,7 @@ document.getElementById('urlInput').addEventListener('keydown', e => {
 
 async function loadUrl() {
   const url = document.getElementById('urlInput').value.trim();
-  if (!url) { showError('Please paste a URL first.'); return; }
+  if (!url) { showError('Please enter a link or song name first.'); return; }
   setLoading(true);
   document.getElementById('errorBanner').classList.remove('visible');
   try {

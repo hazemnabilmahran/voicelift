@@ -75,7 +75,9 @@ def detect_url_type(url):
         if "list=" in url:
             return "youtube_playlist"
         return "youtube_single"
-    return None
+    elif url.startswith("http://") or url.startswith("https://"):
+        return "youtube_single"   # try generic yt-dlp for any other URL
+    return "search"               # plain text → search YouTube Music
 
 def format_duration(seconds):
     if not seconds:
@@ -107,15 +109,15 @@ def resolve():
     if not url:
         return jsonify({"error": "No URL provided"}), 400
     url_type = detect_url_type(url)
-    if not url_type:
-        return jsonify({"error": "Unsupported URL. Please use YouTube, YouTube Music, or Spotify links."}), 400
     try:
         if "spotify" in url_type:
             return resolve_spotify(url, url_type)
+        elif url_type == "search":
+            return resolve_search(url)
         else:
             return resolve_youtube(url, url_type)
     except Exception as e:
-        return jsonify({"error": f"Failed to load URL: {str(e)}"}), 500
+        return jsonify({"error": f"Failed to load: {str(e)}"}), 500
 
 def resolve_youtube(url, url_type):
     ydl_opts = {
@@ -172,6 +174,37 @@ def resolve_youtube(url, url_type):
                 "source": "youtube",
             }],
         })
+
+def resolve_search(query):
+    """Search YouTube Music for a song name and return the top result."""
+    ydl_opts = {"quiet": True, "no_warnings": True, "extract_flat": True}
+    # ytmsearch1 = top YouTube Music result
+    with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+        info = ydl.extract_info(f"ytmsearch1:{query}", download=False)
+    if not info:
+        raise Exception(f"No results found for: {query}")
+    entries = info.get("entries") or []
+    entry = entries[0] if entries else info
+    vid_id = entry.get("id", "")
+    vid_url = entry.get("url") or entry.get("webpage_url") or f"https://www.youtube.com/watch?v={vid_id}"
+    if not vid_url.startswith("http"):
+        vid_url = f"https://www.youtube.com/watch?v={vid_id}"
+    thumb = entry.get("thumbnail") or (
+        f"https://i.ytimg.com/vi/{vid_id}/mqdefault.jpg" if vid_id else ""
+    )
+    return jsonify({
+        "type": "single",
+        "items": [{
+            "id": str(uuid.uuid4()),
+            "title": entry.get("title", query),
+            "artist": entry.get("uploader") or entry.get("channel") or "",
+            "duration": format_duration(entry.get("duration", 0)),
+            "thumbnail": thumb,
+            "url": vid_url,
+            "source": "youtube",
+        }],
+    })
+
 
 def resolve_spotify(url, url_type):
     save_file = f"/tmp/spotdl_{uuid.uuid4()}.spotdl"
@@ -472,19 +505,27 @@ def download_youtube(job_id, url, output_dir):
     return None
 
 def download_spotify(job_id, url, output_dir):
-    # spotdl v4: "download" subcommand, mp3 format is most reliable
-    subprocess.run(
-        ["spotdl", "download", url, "--output", str(output_dir), "--format", "mp3"],
+    # spotdl v4 — use youtube-music as audio source (most reliable in this env)
+    result = subprocess.run(
+        [
+            "spotdl", "download", url,
+            "--output", str(output_dir),
+            "--format", "mp3",
+            "--audio", "youtube-music",
+            "--bitrate", "320k",
+        ],
         capture_output=True, text=True, timeout=600,
     )
-    # Pick the most-recently-modified audio file in the directory
+    # Pick the most-recently-modified audio file produced
     audio_exts = {".mp3", ".wav", ".m4a", ".ogg", ".opus", ".webm"}
     candidates = sorted(
         (f for f in output_dir.iterdir() if f.suffix.lower() in audio_exts),
         key=lambda p: p.stat().st_mtime,
         reverse=True,
     )
-    return str(candidates[0]) if candidates else None
+    if not candidates:
+        raise Exception(f"Spotify download failed: {result.stderr[-400:]}")
+    return str(candidates[0])
 
 
 # ─── Remix endpoint ───────────────────────────────────────────
