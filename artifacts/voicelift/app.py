@@ -334,6 +334,11 @@ def process_item(job_id, item):
             stderr_tail.append(line)
             if len(stderr_tail) > 40:       # keep only last 40 lines
                 stderr_tail.pop(0)
+            m = re.search(r'(\d+)%', line)
+            if m:
+                pct = int(m.group(1))
+                mapped = 45 + int(pct * (82 - 45) / 100)
+                update_job(job_id, progress=mapped)
 
         proc.wait(timeout=1200)
 

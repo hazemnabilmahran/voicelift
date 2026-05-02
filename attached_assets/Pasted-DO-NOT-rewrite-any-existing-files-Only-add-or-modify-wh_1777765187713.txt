@@ -1,0 +1,95 @@
+DO NOT rewrite any existing files.
+Only add or modify what is specified below.
+
+════════════════════════════════════
+FEATURE 1 — REAL PROGRESS BAR
+════════════════════════════════════
+
+Currently the progress bar is fake (just animation).
+Replace it with a real one based on Demucs output.
+
+- Demucs prints progress to stderr in this format:
+  "Separating track 1/1: 45%" or similar
+- Capture stderr line by line in the background thread
+- Parse the percentage from each line using regex
+- Store it in the job dict: jobs[job_id]["progress"] = 45
+- The /status/<job_id> endpoint already returns JSON —
+  add "progress" field to it: {"status": "processing", "progress": 45}
+- Frontend: read response.progress and update the
+  progress bar width and label in real time
+
+════════════════════════════════════
+FEATURE 2 — DOWNLOAD HISTORY
+════════════════════════════════════
+
+Add a "History" section below the queue on the page.
+
+- Every time a song finishes (status = "done"):
+  Save it to localStorage with this structure:
+  {
+    "title": "Song Title",
+    "artist": "Artist Name",
+    "thumbnail": "https://...",
+    "job_id": "uuid",
+    "date": "2025-01-01 14:30"
+  }
+- Show the history list on the page with:
+  - Thumbnail (small, 48x48)
+  - Song title + artist
+  - Date processed
+  - A "⬇ Download Again" button that triggers
+    /download/<job_id> (same as normal download)
+- Add a "Clear History" button at the top of the section
+- History must persist across page refreshes (localStorage)
+- Show max 50 entries, newest first
+
+════════════════════════════════════
+FEATURE 3 — STATISTICS PANEL
+════════════════════════════════════
+
+Add a small stats panel (can be a bar or section on the page).
+
+Show these numbers (stored in localStorage, updated live):
+- Total songs processed
+- Total songs today
+- Estimated time saved (assume 30 seconds saved per song)
+
+Update these counters every time a song reaches status "done".
+Display them cleanly at the top or bottom of the page.
+
+════════════════════════════════════
+FEATURE 4 — CLEAN FILENAME (CRITICAL)
+════════════════════════════════════
+
+When the file downloads, its name must be EXACTLY
+the original song title — nothing added, nothing removed.
+
+Rules:
+- NO "(vocals)" suffix
+- NO "VoiceLift" prefix or suffix
+- NO job_id in the filename
+- NO extra words
+
+Example:
+  Correct:   "Blinding Lights.mp3"
+  Wrong:     "Blinding Lights (vocals).mp3"
+  Wrong:     "VoiceLift - Blinding Lights.mp3"
+
+Fix this in TWO places:
+1. Backend /download/<job_id>:
+   Set download_name = original song title + ".mp3"
+2. Frontend download trigger:
+   Set link.download = original song title + ".mp3"
+
+The original song title is already stored in the job dict.
+Use it directly.
+
+════════════════════════════════════
+IMPORTANT RULES
+════════════════════════════════════
+
+- DO NOT touch the separation logic (Demucs)
+- DO NOT touch the queue system
+- DO NOT rewrite app.py from scratch
+- Only add the 4 features above
+- Test that existing features still work after changes
