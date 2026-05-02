@@ -263,39 +263,52 @@ def download_file(job_id):
     with jobs_lock:
         job = jobs.get(job_id)
 
+    # Job unknown or still processing — tell frontend to retry
     if not job:
-        return "Job not found", 404, {"Content-Type": "text/plain"}
+        return jsonify({"status": "not_found"}), 404
 
     output_file = job.get("output_file")
-    if not output_file or not Path(output_file).exists():
-        return "File not found", 404, {"Content-Type": "text/plain"}
+    job_status  = job.get("status")
+
+    if job_status != "done" or not output_file or not Path(output_file).exists():
+        return jsonify({"status": "processing"}), 202
 
     title = job.get("title", "vocals")
     safe_title = sanitize_filename(title)
     dl_name = f"{safe_title}.mp3"
 
     try:
+        # Read the file into memory first so the response is fully buffered
+        # before we touch the filesystem — eliminates the cleanup race.
+        with open(output_file, "rb") as fh:
+            file_bytes = fh.read()
+
+        # Schedule deletion AFTER the bytes are already in memory
+        output_path = Path(output_file)
         def cleanup():
-            time.sleep(60)
+            time.sleep(90)
             shutil.rmtree(str(INPUT_DIR / job_id), ignore_errors=True)
-            shutil.rmtree(str(Path(output_file).parent), ignore_errors=True)
+            shutil.rmtree(str(output_path.parent), ignore_errors=True)
             with jobs_lock:
                 jobs.pop(job_id, None)
 
         threading.Thread(target=cleanup, daemon=True).start()
 
-        response = send_file(
-            output_file,
+        from flask import Response
+        response = Response(
+            file_bytes,
             mimetype="audio/mpeg",
-            as_attachment=True,
-            download_name=dl_name,
+            headers={
+                "Content-Disposition": f'attachment; filename="{dl_name}"',
+                "Content-Length": str(len(file_bytes)),
+                "Access-Control-Allow-Origin": "*",
+                "Access-Control-Expose-Headers": "Content-Disposition",
+                "Cache-Control": "no-store",
+            },
         )
-        response.headers["Access-Control-Allow-Origin"] = "*"
-        response.headers["Access-Control-Expose-Headers"] = "Content-Disposition"
-        response.headers["Content-Disposition"] = f'attachment; filename="{dl_name}"'
         return response
     except Exception as e:
-        return f"Failed to send file: {str(e)}", 500, {"Content-Type": "text/plain"}
+        return jsonify({"status": "error", "message": str(e)}), 500
 
 
 # ─── Sequential Worker ────────────────────────────────────────

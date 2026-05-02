@@ -1,0 +1,93 @@
+DO NOT rewrite or recreate existing system.
+Only add the feature specified below.
+Keep all current functionality exactly as it is.
+
+════════════════════════════════════
+ADD "DOWNLOAD ALL COMPLETED" BUTTON
+════════════════════════════════════
+
+1. UI FEATURE
+
+After songs finish processing, add a button:
+
+"Download All Completed Songs"
+
+- Button appears ONLY when at least 1 song is in "Done" state
+- Disabled while processing is still running
+- Enabled after queue finishes OR partially when items are ready
+
+════════════════════════════════════
+2. FUNCTIONALITY
+════════════════════════════════════
+
+When clicked:
+
+- Collect all songs with status = "Done"
+- Trigger downloads ONE BY ONE (not parallel)
+
+Rules:
+- 1.5 second delay between each download
+- Must wait for each download trigger before next
+- Do NOT restart processing pipeline
+- Only use already finished files
+
+════════════════════════════════════
+3. RELIABLE DOWNLOAD FLOW
+════════════════════════════════════
+
+For each completed song:
+
+- Create hidden <a> element
+- Set:
+  href = /download/<job_id>
+  download = original filename
+- Append to DOM
+- Trigger click()
+- Remove element after click
+
+Add cache-busting:
+  ?t=timestamp
+
+════════════════════════════════════
+4. SAFETY RULE
+════════════════════════════════════
+
+DO NOT:
+- Reprocess songs
+- Call /process again
+- Modify queue state
+
+ONLY:
+- Use already completed outputs
+
+════════════════════════════════════
+5. UX IMPROVEMENT
+════════════════════════════════════
+
+Button states:
+
+- While processing:
+  "Processing... (Download All disabled)"
+
+- When partial done:
+  "Download All Completed (X songs)"
+
+- When all done:
+  "Download All Songs (X)"
+
+════════════════════════════════════
+6. ERROR HANDLING
+════════════════════════════════════
+
+If any download fails:
+
+- Skip that song
+- Continue with next
+- Show small error indicator (non-blocking)
+
+════════════════════════════════════
+GOAL
+════════════════════════════════════
+
+Allow user to download all finished songs in one click,
+without interfering with queue processing or individual downloads.

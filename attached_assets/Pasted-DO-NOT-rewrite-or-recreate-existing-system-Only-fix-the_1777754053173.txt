@@ -1,0 +1,79 @@
+DO NOT rewrite or recreate existing system.
+Only fix the download issue while keeping all features unchanged.
+
+════════════════════════════════════
+CRITICAL FIX — DOWNLOAD NOT WORKING
+════════════════════════════════════
+
+1. Ensure backend download endpoint:
+
+- /download/<job_id> MUST:
+  - return the file ONLY when fully ready
+  - use proper headers:
+    Content-Type: audio/mpeg
+    Content-Disposition: attachment; filename="original_title.mp3"
+  - DO NOT delete file before response fully finishes
+
+════════════════════════════════════
+2. FIX EARLY FILE DELETION BUG
+════════════════════════════════════
+
+- NEVER delete temp/output file immediately after processing
+- Only delete file AFTER:
+  - HTTP response is fully sent to browser
+
+Implement safe pattern:
+- mark file as "ready"
+- delete in background AFTER delay (e.g. 60–120 seconds)
+
+════════════════════════════════════
+3. FRONTEND DOWNLOAD FIX
+════════════════════════════════════
+
+Replace download trigger with reliable flow:
+
+- Wait until backend returns "ready=true"
+- Then trigger download like this:
+
+  const link = document.createElement("a");
+  link.href = "/download/" + job_id + "?t=" + Date.now();
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+
+Add small delay (500–1000ms) before triggering.
+
+════════════════════════════════════
+4. ENSURE FILE EXISTS BEFORE DOWNLOAD
+════════════════════════════════════
+
+Before sending download response:
+
+- check file exists on disk
+- if not ready → return:
+  { status: "processing" }
+
+Frontend must retry every 2 seconds until ready.
+
+════════════════════════════════════
+5. FIX QUEUE INTERFERENCE BUG
+════════════════════════════════════
+
+Make sure:
+- queue processing does NOT touch download logic
+- cleanup logic is separated from download logic
+
+Processing ≠ Downloading ≠ Cleanup
+
+════════════════════════════════════
+6. FINAL RULE
+════════════════════════════════════
+
+A song is only considered "DONE" when:
+
+- file exists
+- download endpoint works
+- browser successfully starts download
+
+NOT when processing finishes alone.
