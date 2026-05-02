@@ -1097,7 +1097,7 @@ function startPolling(jobId) {
               onclick="triggerDownload(this.dataset.jobid, this.dataset.title)">⬇ Download</button>
           </div>`;
 
-        if (downloadsAllowed) triggerDownload(jobId, rawTitle);
+        triggerDownload(jobId, rawTitle);
         checkAllDone();
 
       } else if (status === 'error') {

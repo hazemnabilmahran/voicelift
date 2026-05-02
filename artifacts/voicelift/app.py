@@ -263,31 +263,13 @@ def download_file(job_id):
     with jobs_lock:
         job = jobs.get(job_id)
 
-    if not job:
-        return "FILE_NOT_READY: job not found", 404, {"Content-Type": "text/plain"}
+    if not job or not job.get("output_file"):
+        return "Not found", 404, {"Content-Type": "text/plain"}
 
-    output_file = job.get("output_file")
-    p = Path(output_file) if output_file else None
+    output_file = job["output_file"]
+    dl_name = f"{sanitize_filename(job.get('title', 'vocals'))}.mp3"
 
-    if not output_file or not p.exists() or p.stat().st_size == 0:
-        return "FILE_NOT_READY: file missing or empty", 404, {"Content-Type": "text/plain"}
-
-    title = job.get("title", "vocals")
-    dl_name = f"{sanitize_filename(title)}.mp3"
-
-    try:
-        response = send_file(
-            output_file,
-            mimetype="audio/mpeg",
-            as_attachment=True,
-            download_name=dl_name,
-        )
-        response.headers["Access-Control-Allow-Origin"] = "*"
-        response.headers["Access-Control-Expose-Headers"] = "Content-Disposition"
-        response.headers["Content-Disposition"] = f'attachment; filename="{dl_name}"'
-        return response
-    except Exception as e:
-        return f"Failed to send file: {str(e)}", 500, {"Content-Type": "text/plain"}
+    return send_file(output_file, mimetype="audio/mpeg", as_attachment=True, download_name=dl_name)
 
 
 # ─── Sequential Worker ────────────────────────────────────────
@@ -400,9 +382,9 @@ def process_item(job_id, item):
 
         update_job(job_id, status="done", progress=100, output_file=str(mp3_path))
 
-        # Cleanup runs 90 s after job completes — fully independent of download
+        # Cleanup runs 120 s after job completes — fully independent of download
         def _deferred_cleanup(jid, out_dir):
-            time.sleep(90)
+            time.sleep(120)
             shutil.rmtree(str(out_dir), ignore_errors=True)
             with jobs_lock:
                 jobs.pop(jid, None)
