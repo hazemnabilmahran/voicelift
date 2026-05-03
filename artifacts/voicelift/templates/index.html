@@ -404,23 +404,6 @@
     }
     .error-banner.visible { display: flex; }
 
-    .spotify-setup-banner {
-      display: none; flex-direction: column; gap: 10px;
-      background: rgba(29,185,84,0.08);
-      border: 1px solid rgba(29,185,84,0.35);
-      border-radius: var(--radius);
-      padding: 16px 18px;
-      font-size: 14px; color: #86efac;
-      margin-bottom: 20px;
-    }
-    .spotify-setup-banner.visible { display: flex; }
-    .spotify-setup-banner strong { color: #4ade80; font-size: 15px; }
-    .spotify-setup-banner ol { margin: 4px 0 0 0; padding-inline-start: 20px; line-height: 1.9; color: #bbf7d0; }
-    .spotify-setup-banner a { color: #4ade80; }
-    .spotify-setup-banner .ssp-close {
-      align-self: flex-end; background: none; border: none;
-      color: #86efac; cursor: pointer; font-size: 18px; padding: 0;
-    }
 
     .url-input-wrapper {
       display: flex; gap: 10px; margin-bottom: 20px;
@@ -963,20 +946,6 @@
     <span id="errorText"></span>
   </div>
 
-  <div class="spotify-setup-banner" id="spotifySetupBanner">
-    <button class="ssp-close" onclick="document.getElementById('spotifySetupBanner').classList.remove('visible')" title="إغلاق">✕</button>
-    <strong id="spotifySetupTitle">🎵 لتفعيل Spotify — أضف مفاتيح API مجانية</strong>
-    <ol id="spotifySetupSteps">
-      <li>افتح <a href="https://developer.spotify.com/dashboard" target="_blank">developer.spotify.com/dashboard</a> وسجّل دخول</li>
-      <li>اضغط <strong>Create app</strong> — اسم أي شيء، Redirect URI: <code>http://localhost</code></li>
-      <li>في إعدادات الـ App افتح <strong>Settings</strong> وانسخ <strong>Client ID</strong> و<strong>Client Secret</strong></li>
-      <li>في Replit افتح <strong>Secrets</strong> وأضف:<br>
-        <code>SPOTIFY_CLIENT_ID</code> = Client ID<br>
-        <code>SPOTIFY_CLIENT_SECRET</code> = Client Secret
-      </li>
-      <li>أعد تشغيل الـ workflow ثم جرّب مرة أخرى</li>
-    </ol>
-  </div>
 
   <div class="url-input-wrapper">
     <input
@@ -1008,10 +977,6 @@
       <svg viewBox="0 0 24 24" fill="#ff0000"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 14.5v-9l6 4.5-6 4.5z"/></svg>
       YouTube Music
     </div>
-    <div class="badge">
-      <svg viewBox="0 0 24 24" fill="#1db954"><path d="M12 0C5.37 0 0 5.37 0 12s5.37 12 12 12 12-5.37 12-12S18.63 0 12 0zm5.56 17.3a.75.75 0 0 1-1.03.25c-2.82-1.72-6.38-2.11-10.57-1.16a.75.75 0 0 1-.34-1.46c4.58-1.05 8.51-.6 11.69 1.33a.75.75 0 0 1 .25 1.04zm1.48-3.3a.94.94 0 0 1-1.29.31c-3.23-1.98-8.15-2.56-11.97-1.4a.94.94 0 0 1-.52-1.8c4.36-1.32 9.78-.68 13.47 1.6a.94.94 0 0 1 .31 1.29zm.13-3.44c-3.87-2.3-10.25-2.51-13.94-1.39a1.12 1.12 0 1 1-.65-2.15c4.24-1.28 11.28-1.03 15.73 1.61a1.12 1.12 0 0 1-1.14 1.93z"/></svg>
-      Spotify
-    </div>
   </div>
 
   <!-- Playlist view -->
@@ -1032,8 +997,10 @@
     <div class="batch-select-row">
       <label id="batchSelectLabel">Select next:</label>
       <input type="number" class="batch-n-input" id="batchNInput" value="50" min="1" max="500">
-      <button class="btn btn-ghost" onclick="selectNextBatch()" id="batchSelectBtn">⚡ Select Next Batch</button>
-      <button class="btn btn-ghost" onclick="resetBatchCursor()" id="batchResetBtn" title="Start from beginning">↺</button>
+      <div style="display:flex;gap:6px;align-items:center;flex-shrink:0;">
+        <button class="btn btn-ghost" onclick="selectNextBatch()" id="batchSelectBtn">⚡ Select Next Batch</button>
+        <button class="btn btn-ghost" onclick="resetBatchCursor()" id="batchResetBtn" title="Start from beginning">↺</button>
+      </div>
       <span class="batch-info hidden" id="batchInfo"></span>
     </div>
 
@@ -1423,8 +1390,8 @@ function applyLang(lang) {
     : 'Music Out.<br><span class="green">Voice In.</span>';
   const heroP = document.querySelector('.hero p');
   if (heroP) heroP.textContent = ar
-    ? 'أزل الموسيقى من أي أغنية على يوتيوب أو سبوتيفاي — فوراً.'
-    : 'Remove background music from any song on YouTube or Spotify — instantly.';
+    ? 'أزل الموسيقى من أي أغنية على يوتيوب أو يوتيوب ميوزيك — فوراً.'
+    : 'Remove background music from any song on YouTube or YouTube Music — instantly.';
   const heroCta = document.querySelector('.hero-cta');
   if (heroCta) heroCta.textContent = ar ? 'جرّب الآن ←' : 'Try it now →';
 
@@ -1434,7 +1401,7 @@ function applyLang(lang) {
     sections[0].querySelector('.section-label').textContent = ar ? 'كيف يعمل' : 'How it works';
     sections[0].querySelector('.section-title').textContent = ar ? 'ثلاث خطوات للصوت النقي' : 'Three steps to vocal clarity';
     const stepsD = [
-      { ar: ['الصق رابط','ضع أي رابط من يوتيوب أو يوتيوب ميوزيك أو سبوتيفاي — أغنية واحدة أو قائمة كاملة.'], en: ['Paste a link','Drop any YouTube, YouTube Music, or Spotify link — single track or full playlist.'] },
+      { ar: ['الصق رابط','ضع أي رابط من يوتيوب أو يوتيوب ميوزيك — أغنية واحدة أو قائمة كاملة.'], en: ['Paste a link','Drop any YouTube or YouTube Music link — single track or full playlist.'] },
       { ar: ['اختر أغانيك','تصفّح قائمة الأغاني واختر ما تريد استخراج الصوت منه.'], en: ['Pick your songs','Browse the track list and check the ones you want to extract vocals from.'] },
       { ar: ['حمّل الصوت','تُعالج كل أغنية بالترتيب، ويُحمَّل الصوت تلقائياً فور انتهاء المعالجة.'], en: ['Download vocals','Each song is processed one by one. Your browser downloads the vocals the moment it\'s ready.'] },
     ];
@@ -1466,9 +1433,9 @@ function applyLang(lang) {
   const aTitle = document.querySelector('.app-section-title');
   if (aTitle) aTitle.textContent = ar ? 'استخراج الصوت' : 'Extract Vocals';
   const aSub = document.querySelector('.app-section-sub');
-  if (aSub) aSub.textContent = ar ? 'الصق رابط يوتيوب أو سبوتيفاي لاستخراج الصوت' : 'Paste a YouTube or Spotify link to extract vocals';
+  if (aSub) aSub.textContent = ar ? 'الصق رابط يوتيوب أو يوتيوب ميوزيك لاستخراج الصوت' : 'Paste a YouTube or YouTube Music link to extract vocals';
   const urlIn = document.getElementById('urlInput');
-  if (urlIn) urlIn.placeholder = ar ? 'الصق رابط يوتيوب أو سبوتيفاي هنا…' : 'Paste a YouTube, YouTube Music, or Spotify link…';
+  if (urlIn) urlIn.placeholder = ar ? 'الصق رابط يوتيوب أو يوتيوب ميوزيك هنا…' : 'Paste a YouTube or YouTube Music link…';
   const lbt = document.getElementById('loadBtnText');
   if (lbt && lbt.textContent.trim()) lbt.textContent = T('load');
   const upBtn = document.querySelector('.btn-upload');
@@ -1571,7 +1538,6 @@ async function loadUrl() {
   if (!url) { showError(T('err.enter.url')); return; }
   setLoading(true);
   document.getElementById('errorBanner').classList.remove('visible');
-  document.getElementById('spotifySetupBanner').classList.remove('visible');
   try {
     const res = await fetch('/resolve', {
       method: 'POST',
@@ -1580,16 +1546,7 @@ async function loadUrl() {
     });
     const data = await res.json();
     if (!res.ok) {
-      if (data.error === 'spotify_no_credentials') {
-        showSpotifySetup();
-      } else if (data.error === 'spotify_rate_limited') {
-        const ar = currentLang === 'ar';
-        showError(ar
-          ? 'Spotify غير متاح مؤقتاً (حد الطلبات). جرّب مرة أخرى بعد ساعة أو استخدم YouTube Music.'
-          : 'Spotify temporarily unavailable (rate limit). Try again in an hour or use YouTube Music.');
-      } else {
-        showError(data.error || T('err.load.url'));
-      }
+      showError(data.error || T('err.load.url'));
       return;
     }
 
@@ -1613,36 +1570,6 @@ async function loadUrl() {
   }
 }
 
-function showSpotifySetup() {
-  const ar = currentLang === 'ar';
-  document.getElementById('spotifySetupTitle').textContent = ar
-    ? '🎵 لتفعيل Spotify — أضف مفاتيح API مجانية'
-    : '🎵 To enable Spotify — add free API keys';
-  const steps = document.getElementById('spotifySetupSteps');
-  if (ar) {
-    steps.innerHTML = `
-      <li>افتح <a href="https://developer.spotify.com/dashboard" target="_blank">developer.spotify.com/dashboard</a> وسجّل دخول</li>
-      <li>اضغط <strong>Create app</strong> — اسم أي شيء، Redirect URI: <code>http://localhost</code></li>
-      <li>في إعدادات الـ App افتح <strong>Settings</strong> وانسخ <strong>Client ID</strong> و<strong>Client Secret</strong></li>
-      <li>في Replit افتح <strong>Secrets</strong> وأضف:<br>
-        <code>SPOTIFY_CLIENT_ID</code> = Client ID<br>
-        <code>SPOTIFY_CLIENT_SECRET</code> = Client Secret
-      </li>
-      <li>أعد تشغيل الـ workflow ثم جرّب مرة أخرى</li>`;
-  } else {
-    steps.innerHTML = `
-      <li>Go to <a href="https://developer.spotify.com/dashboard" target="_blank">developer.spotify.com/dashboard</a> and log in</li>
-      <li>Click <strong>Create app</strong> — any name, Redirect URI: <code>http://localhost</code></li>
-      <li>In your app's <strong>Settings</strong>, copy the <strong>Client ID</strong> and <strong>Client Secret</strong></li>
-      <li>In Replit, open <strong>Secrets</strong> and add:<br>
-        <code>SPOTIFY_CLIENT_ID</code> = your Client ID<br>
-        <code>SPOTIFY_CLIENT_SECRET</code> = your Client Secret
-      </li>
-      <li>Restart the workflow and try again</li>`;
-  }
-  document.getElementById('spotifySetupBanner').classList.add('visible');
-  document.getElementById('spotifySetupBanner').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-}
 
 // ─── Section 2: Playlist ──────────────────────────────────────
 let dragSrcIdx = null;

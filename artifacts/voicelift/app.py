@@ -11,11 +11,9 @@ import shutil
 import re
 import queue as queue_module
 import urllib.request
-import base64
 from pathlib import Path
 from flask import Flask, request, jsonify, send_file, render_template
 from flask_cors import CORS
-import requests as http_requests
 import yt_dlp
 from mutagen.id3 import ID3, TIT2, TPE1, TALB, APIC, ID3NoHeaderError
 
@@ -109,11 +107,7 @@ def get_stats():
 
 # ─── Helpers ──────────────────────────────────────────────────
 def detect_url_type(url):
-    if "spotify.com" in url:
-        if "/playlist/" in url or "/album/" in url:
-            return "spotify_playlist"
-        return "spotify_single"
-    elif "youtube.com" in url or "youtu.be" in url or "music.youtube.com" in url:
+    if "youtube.com" in url or "youtu.be" in url or "music.youtube.com" in url:
         if "list=" in url:
             return "youtube_playlist"
         return "youtube_single"
@@ -153,12 +147,9 @@ def resolve():
         return jsonify({"error": "No URL provided"}), 400
     url_type = detect_url_type(url)
     if not url_type:
-        return jsonify({"error": "Unsupported URL. Please use YouTube, YouTube Music, or Spotify links."}), 400
+        return jsonify({"error": "Unsupported URL. Please use YouTube or YouTube Music links."}), 400
     try:
-        if "spotify" in url_type:
-            return resolve_spotify(url, url_type)
-        else:
-            return resolve_youtube(url, url_type)
+        return resolve_youtube(url, url_type)
     except Exception as e:
         return jsonify({"error": f"Failed to load URL: {str(e)}"}), 500
 
@@ -218,207 +209,6 @@ def resolve_youtube(url, url_type):
             }],
         })
 
-_SPOTDL_DEFAULT_CREDS = ("5f573c9620494bae87890c0f08a60293", "212476d9b0f3472eaa762d90b19b0ba8")
-
-def _get_spotify_credentials():
-    """Return (client_id, client_secret) or raise if not configured."""
-    cid = os.environ.get("SPOTIFY_CLIENT_ID", "").strip()
-    csec = os.environ.get("SPOTIFY_CLIENT_SECRET", "").strip()
-    if not cid or not csec:
-        raise RuntimeError("spotify_no_credentials")
-    return cid, csec
-
-def _spotify_token(client_id, client_secret):
-    """Obtain a Spotify access token via Client Credentials flow."""
-    auth = base64.b64encode(f"{client_id}:{client_secret}".encode()).decode()
-    resp = http_requests.post(
-        "https://accounts.spotify.com/api/token",
-        headers={"Authorization": f"Basic {auth}", "Content-Type": "application/x-www-form-urlencoded"},
-        data="grant_type=client_credentials",
-        timeout=15,
-    )
-    resp.raise_for_status()
-    return resp.json()["access_token"]
-
-def _spotify_get_working_token():
-    """
-    Try to get a working Spotify token.
-    1. Try user-configured credentials first.
-    2. Fall back to spotdl default credentials.
-    Returns (token, error_code) where error_code is None on success.
-    """
-    # Try user credentials
-    cid = os.environ.get("SPOTIFY_CLIENT_ID", "").strip()
-    csec = os.environ.get("SPOTIFY_CLIENT_SECRET", "").strip()
-    if not cid or not csec:
-        # No user creds → skip straight to defaults
-        pass
-    else:
-        try:
-            token = _spotify_token(cid, csec)
-            # Quick sanity check: hit a basic endpoint to verify Web API access
-            probe = http_requests.get(
-                "https://api.spotify.com/v1/markets",
-                headers={"Authorization": f"Bearer {token}"},
-                timeout=10,
-            )
-            if probe.status_code == 200:
-                return token, None
-            elif probe.status_code == 403:
-                # Web API not enabled on this app — fall through to defaults
-                pass
-            elif probe.status_code == 429:
-                # User's app is rate-limited — fall through
-                pass
-        except Exception:
-            pass
-
-    # Fall back to spotdl default credentials (have Web API, may be rate-limited)
-    try:
-        def_cid, def_csec = _SPOTDL_DEFAULT_CREDS
-        token = _spotify_token(def_cid, def_csec)
-        probe = http_requests.get(
-            "https://api.spotify.com/v1/markets",
-            headers={"Authorization": f"Bearer {token}"},
-            timeout=10,
-        )
-        if probe.status_code == 200:
-            return token, None
-        elif probe.status_code == 429:
-            return None, "spotify_rate_limited"
-    except Exception:
-        pass
-
-    return None, "spotify_no_api_access"
-
-def _spotify_extract_id(url, kind):
-    """Extract Spotify resource ID from a URL. kind: 'playlist'|'album'|'track'"""
-    m = re.search(rf"/{kind}/([A-Za-z0-9]+)", url)
-    return m.group(1) if m else None
-
-def _spotify_track_item(track, playlist_url):
-    """Convert a Spotify API track dict into a VoiceLift item dict."""
-    if not track or track.get("is_local"):
-        return None
-    artists = ", ".join(a["name"] for a in track.get("artists", []))
-    images = (track.get("album") or {}).get("images", [])
-    thumb = images[0]["url"] if images else ""
-    duration_ms = track.get("duration_ms", 0) or 0
-    ext_urls = track.get("external_urls", {})
-    track_url = ext_urls.get("spotify", playlist_url)
-    return {
-        "id": str(uuid.uuid4()),
-        "title": track.get("name", "Unknown"),
-        "artist": artists,
-        "album": (track.get("album") or {}).get("name", ""),
-        "duration": format_duration(duration_ms / 1000),
-        "thumbnail": thumb,
-        "url": track_url,
-        "source": "spotify",
-    }
-
-def _spotify_get_all_playlist_tracks(token, playlist_id):
-    """Fetch all tracks from a Spotify playlist (handles pagination)."""
-    headers = {"Authorization": f"Bearer {token}"}
-    items = []
-    endpoint = f"https://api.spotify.com/v1/playlists/{playlist_id}/tracks?limit=100&fields=next,items(track(name,artists,album,duration_ms,external_urls,is_local))"
-    while endpoint:
-        resp = http_requests.get(endpoint, headers=headers, timeout=20)
-        resp.raise_for_status()
-        data = resp.json()
-        for entry in data.get("items", []):
-            track = entry.get("track")
-            item = _spotify_track_item(track, "")
-            if item:
-                items.append(item)
-        endpoint = data.get("next")
-    return items
-
-def _spotify_get_album_tracks(token, album_id):
-    """Fetch all tracks from a Spotify album."""
-    headers = {"Authorization": f"Bearer {token}"}
-    # First get album info for images and name
-    album_resp = http_requests.get(f"https://api.spotify.com/v1/albums/{album_id}", headers=headers, timeout=20)
-    album_resp.raise_for_status()
-    album_data = album_resp.json()
-    album_name = album_data.get("name", "")
-    album_thumb = (album_data.get("images") or [{}])[0].get("url", "")
-    album_url = album_data.get("external_urls", {}).get("spotify", "")
-    items = []
-    endpoint = f"https://api.spotify.com/v1/albums/{album_id}/tracks?limit=50"
-    while endpoint:
-        resp = http_requests.get(endpoint, headers=headers, timeout=20)
-        resp.raise_for_status()
-        data = resp.json()
-        for track in data.get("items", []):
-            if not track:
-                continue
-            artists = ", ".join(a["name"] for a in track.get("artists", []))
-            duration_ms = track.get("duration_ms", 0) or 0
-            track_url = track.get("external_urls", {}).get("spotify", album_url)
-            items.append({
-                "id": str(uuid.uuid4()),
-                "title": track.get("name", "Unknown"),
-                "artist": artists,
-                "album": album_name,
-                "duration": format_duration(duration_ms / 1000),
-                "thumbnail": album_thumb,
-                "url": track_url,
-                "source": "spotify",
-            })
-        endpoint = data.get("next")
-    return items, album_name
-
-def resolve_spotify(url, url_type):
-    token, err = _spotify_get_working_token()
-    if err == "spotify_no_credentials":
-        return jsonify({"error": "spotify_no_credentials"}), 403
-    if err == "spotify_rate_limited":
-        return jsonify({"error": "spotify_rate_limited"}), 503
-    if err or not token:
-        return jsonify({"error": "spotify_no_credentials"}), 403
-
-    if "/album/" in url:
-        album_id = _spotify_extract_id(url, "album")
-        if not album_id:
-            raise Exception("Could not extract album ID from URL")
-        items, album_name = _spotify_get_album_tracks(token, album_id)
-        return jsonify({
-            "type": "playlist",
-            "playlist_name": album_name or "Spotify Album",
-            "items": items,
-        })
-
-    if "/playlist/" in url:
-        playlist_id = _spotify_extract_id(url, "playlist")
-        if not playlist_id:
-            raise Exception("Could not extract playlist ID from URL")
-        # Get playlist name
-        headers = {"Authorization": f"Bearer {token}"}
-        meta = http_requests.get(
-            f"https://api.spotify.com/v1/playlists/{playlist_id}?fields=name",
-            headers=headers, timeout=15,
-        )
-        meta.raise_for_status()
-        playlist_name = meta.json().get("name", "Spotify Playlist")
-        items = _spotify_get_all_playlist_tracks(token, playlist_id)
-        return jsonify({
-            "type": "playlist",
-            "playlist_name": playlist_name,
-            "items": items,
-        })
-
-    # Single track
-    track_id = _spotify_extract_id(url, "track")
-    if not track_id:
-        raise Exception("Could not extract track ID from URL")
-    headers = {"Authorization": f"Bearer {token}"}
-    resp = http_requests.get(f"https://api.spotify.com/v1/tracks/{track_id}", headers=headers, timeout=15)
-    resp.raise_for_status()
-    item = _spotify_track_item(resp.json(), url)
-    if not item:
-        raise Exception("Could not read track info from Spotify")
-    return jsonify({"type": "single", "items": [item]})
 
 @app.route("/process", methods=["POST"])
 def process():
@@ -684,8 +474,6 @@ def process_item(job_id, item):
                 shutil.copy2(str(src), str(dst))
                 audio_file = str(dst)
                 shutil.rmtree(str(src.parent), ignore_errors=True)
-            elif source == "spotify":
-                audio_file = download_spotify(job_id, url, job_input_dir)
             else:
                 audio_file = download_youtube(job_id, url, job_input_dir)
 
@@ -1023,8 +811,6 @@ def _prefetch_next(current_job_id):
             prefetch_dir.mkdir(parents=True, exist_ok=True)
             if source == "local":
                 audio_file = url  # already on disk
-            elif source == "spotify":
-                audio_file = download_spotify(next_jid, url, prefetch_dir)
             else:
                 audio_file = download_youtube(next_jid, url, prefetch_dir)
 
@@ -1059,31 +845,6 @@ def download_youtube(job_id, url, output_dir):
             return str(f)
     return None
 
-def download_spotify(job_id, url, output_dir):
-    # spotdl v4 — use youtube-music as audio source (most reliable in this env)
-    cmd = [
-        "spotdl", "download", url,
-        "--output", str(output_dir),
-        "--format", "mp3",
-        "--audio", "youtube-music",
-        "--bitrate", "320k",
-    ]
-    # Pass custom credentials if configured, to avoid shared quota limits
-    cid = os.environ.get("SPOTIFY_CLIENT_ID", "").strip()
-    csec = os.environ.get("SPOTIFY_CLIENT_SECRET", "").strip()
-    if cid and csec:
-        cmd += ["--client-id", cid, "--client-secret", csec]
-    result = subprocess.run(cmd, capture_output=True, text=True, timeout=600)
-    # Pick the most-recently-modified audio file produced
-    audio_exts = {".mp3", ".wav", ".m4a", ".ogg", ".opus", ".webm"}
-    candidates = sorted(
-        (f for f in output_dir.iterdir() if f.suffix.lower() in audio_exts),
-        key=lambda p: p.stat().st_mtime,
-        reverse=True,
-    )
-    if not candidates:
-        raise Exception(f"Spotify download failed: {result.stderr[-400:]}")
-    return str(candidates[0])
 
 
 
