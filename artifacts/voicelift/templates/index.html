@@ -1592,8 +1592,7 @@ function downloadAllZip() {
 
   const ids = doneJobs.map(([jobId]) => jobId).join(',');
   const url = '/download-zip?jobs=' + encodeURIComponent(ids);
-  try { window.top.location.href = url; }
-  catch (_) { window.open(url, '_blank'); }
+  window.open(url, '_blank');
 
   btn.textContent = T('zip.done');
   setTimeout(() => { btn.textContent = T('zip.btn'); btn.disabled = false; }, 3000);
@@ -1868,14 +1867,8 @@ function startPolling(jobId) {
 // the "⬇ Download" button on the card (which serves as a manual fallback).
 
 function triggerDownload(jobId, title, ext) {
-  // Use window.top to escape iframe download restrictions
   const url = '/download/' + jobId + '?t=' + Date.now();
-  try {
-    window.top.location.href = url;
-  } catch (_) {
-    // Cross-origin fallback: open in new tab
-    window.open(url, '_blank');
-  }
+  window.open(url, '_blank');
 }
 
 // ─── Floating bar: shows as soon as the first song is ready ──────────────────
@@ -1904,8 +1897,7 @@ function floatDownloadReady() {
   const ids = doneJobs.map(([jid]) => jid).join(',');
   const url = '/download-zip?jobs=' + encodeURIComponent(ids);
   btn.textContent = ar ? '✅ جارٍ التحميل…' : '✅ Downloading…';
-  try { window.top.location.href = url; }
-  catch (_) { window.open(url, '_blank'); }
+  window.open(url, '_blank');
   setTimeout(() => { btn.disabled = false; updateFloatBar(); }, 3000);
 }
 
