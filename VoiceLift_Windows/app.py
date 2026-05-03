@@ -18,6 +18,11 @@ from flask import Flask, request, jsonify, send_file, render_template
 from flask_cors import CORS
 import yt_dlp
 from mutagen.id3 import ID3, TIT2, TPE1, TALB, APIC, ID3NoHeaderError
+from imageio_ffmpeg import get_ffmpeg_exe as _get_ffmpeg
+
+# Bundled ffmpeg — no manual install needed
+FFMPEG = _get_ffmpeg()
+os.environ["PATH"] = str(Path(FFMPEG).parent) + os.pathsep + os.environ.get("PATH", "")
 
 app = Flask(__name__)
 CORS(app)

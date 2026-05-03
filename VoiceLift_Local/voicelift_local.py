@@ -12,6 +12,15 @@ Usage:
 
 import os, sys, time, shutil, subprocess, urllib.request, io, pathlib, re
 
+# ── Auto-bundled ffmpeg (no manual install needed) ────────────────────────────
+try:
+    from imageio_ffmpeg import get_ffmpeg_exe as _get_ffmpeg
+    _ffmpeg = _get_ffmpeg()
+    os.environ["PATH"] = str(pathlib.Path(_ffmpeg).parent) + os.pathsep + os.environ.get("PATH", "")
+    FFMPEG = _ffmpeg
+except Exception:
+    FFMPEG = "ffmpeg"  # fall back to system ffmpeg if available
+
 # ── Detect best device ────────────────────────────────────────────────────────
 def get_device():
     try:
@@ -123,6 +132,7 @@ def main():
                 "no_warnings": True,
                 "format": "bestaudio/best",
                 "outtmpl": str(song_tmp / "audio.%(ext)s"),
+                "ffmpeg_location": str(pathlib.Path(FFMPEG).parent),
                 "postprocessors": [{
                     "key": "FFmpegExtractAudio",
                     "preferredcodec": "wav",
@@ -165,7 +175,7 @@ def main():
                 shutil.copy2(str(vocals_wav), str(final_path))
             else:
                 subprocess.run(
-                    ["ffmpeg", "-y", "-i", str(vocals_wav),
+                    [FFMPEG, "-y", "-i", str(vocals_wav),
                      "-b:a", bitrate, "-f", "mp3", str(final_path)],
                     capture_output=True, check=True
                 )

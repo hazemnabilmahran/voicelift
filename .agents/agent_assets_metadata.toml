@@ -11,10 +11,10 @@ title = "VoiceLift — Free GPU Notebook (Google Colab)"
 id = "UEFX8ZWA8cSK1UOMziflo"
 uri = "file://VoiceLift_Local.zip"
 type = "unspecified"
-title = "VoiceLift Local — Windows و Mac"
+title = "VoiceLift Local — Script (ffmpeg fixed)"
 
 [[outputs]]
 id = "I9wWtU8KSPgeIJJl5Kx8h"
 uri = "file://VoiceLift_Windows.zip"
 type = "unspecified"
-title = "VoiceLift Windows — نفس الـ website على جهازك"
+title = "VoiceLift Windows — Website (ffmpeg fixed)"

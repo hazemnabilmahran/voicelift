@@ -3,8 +3,8 @@ echo ============================================
 echo  VoiceLift Local - Windows Setup
 echo ============================================
 echo.
-echo Installing required packages...
-pip install demucs yt-dlp mutagen soundfile
+echo Installing required packages (including ffmpeg)...
+pip install demucs yt-dlp mutagen soundfile "imageio[ffmpeg]"
 echo.
 echo Setup complete!
 echo.
