@@ -1677,8 +1677,9 @@ function buildJobCard(item) {
   return card;
 }
 
-// Adaptive poll intervals — reduce server load when nothing is happening
-const POLL_MS = { queued: 5000, downloading: 3000, processing: 2000, default: 3000 };
+// Adaptive poll intervals — queued at 1.5 s so we catch fast prefetch transitions
+const POLL_MS = { queued: 1500, downloading: 1500, processing: 2000, default: 2000 };
+const N_WORKERS = 2;
 
 function startPolling(jobId) {
   const { item, card } = jobMap[jobId];
@@ -1708,32 +1709,38 @@ function startPolling(jobId) {
         const myIndex = allCards.indexOf(card);
         const allJobs = Object.values(jobMap);
 
-        // Find how many pending/active songs are ahead of this card
-        const pendingBefore = allJobs.filter(j => {
-          if (j.card === card) return false;
-          if (j.card.classList.contains('is-done') || j.card.classList.contains('is-error')) return false;
-          return allCards.indexOf(j.card) < myIndex;
-        }).length;
-
         const s = getLocalStats();
         const avgSecs = (window._serverAvgSecs > 0 ? window._serverAvgSecs : null)
                      || s.avgSongTime
                      || 65;
 
-        // Factor in elapsed time of the currently active song
-        let activeElapsed = 0;
-        for (const j of allJobs) {
-          if (j.card !== card && j.card.classList.contains('is-active') && j.card._startTime) {
-            activeElapsed = (Date.now() - j.card._startTime) / 1000;
-            break;
+        // Separate cards before this one into active vs truly-queued
+        const cardsBeforeMe = allJobs.filter(j => {
+          if (j.card === card) return false;
+          if (j.card.classList.contains('is-done') || j.card.classList.contains('is-error')) return false;
+          return allCards.indexOf(j.card) < myIndex;
+        });
+        const pendingBefore = cardsBeforeMe.length;
+
+        // Collect elapsed times of all active workers (may be 0, 1, or 2)
+        const activeElapses = [];
+        for (const j of cardsBeforeMe) {
+          if (j.card.classList.contains('is-active') && j.card._startTime) {
+            activeElapses.push((Date.now() - j.card._startTime) / 1000);
           }
         }
-        const activeRemaining = Math.max(0, avgSecs - activeElapsed);
-        const hasActive = activeElapsed > 0;
+        const nQueuedBefore = cardsBeforeMe.length - activeElapses.length;
+
+        // Soonest-finishing worker = the one with most elapsed time
+        const maxElapsed = activeElapses.length > 0 ? Math.max(...activeElapses) : 0;
+        const soonestRemaining = activeElapses.length > 0 ? Math.max(0, avgSecs - maxElapsed) : 0;
+
+        // Wait = time until first free slot + batches of N_WORKERS for queued songs
+        const queuedBatches = Math.ceil(nQueuedBefore / N_WORKERS);
         const waitSecs = pendingBefore === 0 ? 0
-          : hasActive
-            ? Math.max(5, activeRemaining + Math.max(0, pendingBefore - 1) * avgSecs)
-            : pendingBefore * avgSecs;
+          : activeElapses.length > 0
+            ? Math.max(5, soonestRemaining + queuedBatches * avgSecs)
+            : Math.ceil(pendingBefore / N_WORKERS) * avgSecs;
 
         const etaMins = Math.round(waitSecs / 60);
         const etaDisplay = etaMins >= 60
