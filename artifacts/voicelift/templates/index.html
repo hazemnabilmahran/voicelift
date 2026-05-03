@@ -1313,8 +1313,6 @@ function startPolling(jobId) {
               data-title="${safeTitle}"
               data-ext="${fileExt}"
               onclick="triggerDownload(this.dataset.jobid, this.dataset.title, this.dataset.ext)">⬇ Download</button>
-            <button class="btn btn-yt" data-yt-jobid="${jobId}"
-              onclick="uploadToYouTube('${jobId}', '${safeTitle}')">📤 Upload to YouTube</button>
           </div>`;
 
         const wvImg = document.getElementById('wv-' + jobId);
@@ -1360,85 +1358,6 @@ function startPolling(jobId) {
 // Always creates a BRAND NEW <a> — never reused across songs.
 // Called automatically when a song finishes, and again if the user clicks
 // the "⬇ Download" button on the card (which serves as a manual fallback).
-// ─── YouTube Upload ───────────────────────────────────────────
-async function uploadToYouTube(jobId, title) {
-  const btn = document.querySelector(`[data-yt-jobid="${jobId}"]`);
-  if (!btn) return;
-  btn.disabled = true;
-  btn.textContent = '⏳ Connecting…';
-
-  let data;
-  try {
-    const res = await fetch(`/upload-to-youtube/${jobId}`, { method: 'POST' });
-    data = await res.json();
-    if (!res.ok) {
-      btn.disabled = false;
-      btn.textContent = '📤 Upload to YouTube';
-      alert(data.error || 'Upload failed.');
-      return;
-    }
-  } catch (e) {
-    btn.disabled = false;
-    btn.textContent = '📤 Upload to YouTube';
-    alert('Network error — please try again.');
-    return;
-  }
-
-  if (data.needs_auth) {
-    btn.textContent = '🔐 Sign in with Google…';
-    const authUrl = `/auth/youtube?job_id=${encodeURIComponent(jobId)}`;
-    const popup = window.open(authUrl, 'yt_auth', 'width=520,height=660,scrollbars=yes');
-    const timer = setInterval(async () => {
-      if (!popup || popup.closed) {
-        clearInterval(timer);
-        btn.disabled = false;
-        btn.textContent = '📤 Upload to YouTube';
-        await uploadToYouTube(jobId, title);
-      }
-    }, 600);
-    return;
-  }
-
-  if (data.error) {
-    btn.disabled = false;
-    btn.textContent = '📤 Upload to YouTube';
-    alert(data.error);
-    return;
-  }
-
-  const uploadId = data.upload_id;
-  btn.textContent = '⬆ 0%';
-
-  const pollInterval = setInterval(async () => {
-    try {
-      const sr = await fetch(`/upload-status/${uploadId}`);
-      const st = await sr.json();
-      if (st.status === 'done') {
-        clearInterval(pollInterval);
-        btn.disabled = false;
-        btn.textContent = '✅ Uploaded!';
-        btn.onclick = () => window.open(st.video_url, '_blank');
-        const container = btn.closest('.job-actions');
-        if (container && !container.querySelector('.yt-link')) {
-          const link = document.createElement('a');
-          link.className = 'yt-link';
-          link.href = st.video_url;
-          link.target = '_blank';
-          link.textContent = '▶ View on YouTube';
-          container.appendChild(link);
-        }
-      } else if (st.status === 'error') {
-        clearInterval(pollInterval);
-        btn.disabled = false;
-        btn.textContent = '📤 Upload to YouTube';
-        alert('Upload failed: ' + (st.error || 'Unknown error'));
-      } else {
-        const pct = st.progress || 0;
-        btn.textContent = `⬆ ${pct}%`;
-      }
-    } catch (_) { /* keep polling */ }
-  }, 1500);
-}
 
 function triggerDownload(jobId, title, ext) {
   const filename = (title || 'vocals').replace(/[/\\:*?"<>|]/g, '_') + (ext || '.mp3');
