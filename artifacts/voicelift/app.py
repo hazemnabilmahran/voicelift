@@ -10,13 +10,15 @@ import re
 import queue as queue_module
 import urllib.request
 from pathlib import Path
-from flask import Flask, request, jsonify, send_file, render_template
+from flask import Flask, request, jsonify, send_file, render_template, session, redirect
 from flask_cors import CORS
 import yt_dlp
 from mutagen.id3 import ID3, TIT2, TPE1, TALB, APIC, ID3NoHeaderError
 
 app = Flask(__name__)
 CORS(app)
+app.secret_key = os.environ.get("SESSION_SECRET", "dev-secret-fallback")
+os.environ.setdefault("OAUTHLIB_INSECURE_TRANSPORT", "1")
 
 PORT = int(os.environ.get("PORT", 5000))
 BASE_DIR = Path("/tmp/voicelift")
@@ -576,86 +578,186 @@ def download_spotify(job_id, url, output_dir):
     return str(candidates[0])
 
 
-# ─── Remix endpoint ───────────────────────────────────────────
-def _build_atempo_chain(tempo):
-    """Split a tempo value into a chain of atempo filters (each must be 0.5–2.0)."""
-    filters = []
-    while tempo > 2.0 + 1e-6:
-        filters.append("atempo=2.0")
-        tempo /= 2.0
-    while tempo < 0.5 - 1e-6:
-        filters.append("atempo=0.5")
-        tempo *= 2.0
-    if abs(tempo - 1.0) > 0.001:
-        filters.append(f"atempo={tempo:.6f}")
-    return filters
+# ─── YouTube OAuth & Upload ────────────────────────────────────
+YOUTUBE_SCOPES = ["https://www.googleapis.com/auth/youtube.upload"]
 
-@app.route("/remix/<job_id>", methods=["GET"])
-def remix_file(job_id):
+yt_uploads = {}
+yt_uploads_lock = threading.Lock()
+
+
+def _yt_client_config():
+    return {
+        "web": {
+            "client_id": os.environ.get("GOOGLE_CLIENT_ID", ""),
+            "client_secret": os.environ.get("GOOGLE_CLIENT_SECRET", ""),
+            "redirect_uris": [],
+            "auth_uri": "https://accounts.google.com/o/oauth2/auth",
+            "token_uri": "https://oauth2.googleapis.com/token",
+        }
+    }
+
+
+def _yt_redirect_uri():
+    domains = os.environ.get("REPLIT_DOMAINS", "")
+    if domains:
+        primary = domains.split(",")[0].strip()
+        return f"https://{primary}/auth/youtube/callback"
+    return request.url_root.rstrip("/") + "/auth/youtube/callback"
+
+
+@app.route("/auth/youtube")
+def auth_youtube():
+    if not os.environ.get("GOOGLE_CLIENT_ID"):
+        return "Google credentials not configured.", 503
+    from google_auth_oauthlib.flow import Flow
+    job_id = request.args.get("job_id", "")
+    flow = Flow.from_client_config(_yt_client_config(), scopes=YOUTUBE_SCOPES)
+    flow.redirect_uri = _yt_redirect_uri()
+    auth_url, state = flow.authorization_url(prompt="consent", access_type="offline")
+    session["yt_oauth_state"] = state
+    session["yt_pending_job"] = job_id
+    return redirect(auth_url)
+
+
+@app.route("/auth/youtube/callback")
+def auth_youtube_callback():
+    from google_auth_oauthlib.flow import Flow
+    state = session.get("yt_oauth_state", "")
+    flow = Flow.from_client_config(_yt_client_config(), scopes=YOUTUBE_SCOPES, state=state)
+    flow.redirect_uri = _yt_redirect_uri()
+    flow.fetch_token(authorization_response=request.url.replace("http://", "https://"))
+    creds = flow.credentials
+    session["yt_credentials"] = {
+        "token": creds.token,
+        "refresh_token": creds.refresh_token,
+        "token_uri": creds.token_uri,
+        "client_id": creds.client_id,
+        "client_secret": creds.client_secret,
+        "scopes": list(creds.scopes) if creds.scopes else YOUTUBE_SCOPES,
+    }
+    return "<script>window.close();</script><p>Authenticated! You can close this window.</p>"
+
+
+def _do_yt_upload(upload_id, job, creds_data):
+    video_path = None
+    try:
+        import tempfile
+        from google.oauth2.credentials import Credentials
+        from googleapiclient.discovery import build
+        from googleapiclient.http import MediaFileUpload
+        import google.auth.transport.requests
+
+        with yt_uploads_lock:
+            yt_uploads[upload_id]["status"] = "preparing"
+            yt_uploads[upload_id]["progress"] = 5
+
+        creds = Credentials(
+            token=creds_data["token"],
+            refresh_token=creds_data.get("refresh_token"),
+            token_uri=creds_data["token_uri"],
+            client_id=creds_data["client_id"],
+            client_secret=creds_data["client_secret"],
+            scopes=creds_data["scopes"],
+        )
+        if not creds.valid and creds.refresh_token:
+            creds.refresh(google.auth.transport.requests.Request())
+
+        vocals_path = Path(job["output_file"])
+        title = job.get("title", "Vocals")
+
+        with yt_uploads_lock:
+            yt_uploads[upload_id]["status"] = "creating_video"
+            yt_uploads[upload_id]["progress"] = 15
+
+        tmp = tempfile.NamedTemporaryFile(suffix=".mp4", delete=False)
+        video_path = tmp.name
+        tmp.close()
+
+        ffmpeg_cmd = [
+            "ffmpeg", "-y",
+            "-f", "lavfi", "-i", "color=c=#111111:s=1280x720:r=1",
+            "-i", str(vocals_path),
+            "-c:v", "libx264", "-tune", "stillimage", "-preset", "ultrafast",
+            "-c:a", "aac", "-b:a", "192k",
+            "-shortest", "-pix_fmt", "yuv420p",
+            video_path,
+        ]
+        result = subprocess.run(ffmpeg_cmd, capture_output=True, timeout=300)
+        if result.returncode != 0:
+            raise RuntimeError(f"ffmpeg error: {result.stderr.decode()[:300]}")
+
+        with yt_uploads_lock:
+            yt_uploads[upload_id]["status"] = "uploading"
+            yt_uploads[upload_id]["progress"] = 30
+
+        youtube = build("youtube", "v3", credentials=creds)
+        body = {
+            "snippet": {
+                "title": f"{title} (Vocals)",
+                "description": "Extracted using VoiceLift — vocals separated from background music.",
+                "tags": ["vocals", "acapella", "voicelift"],
+                "categoryId": "10",
+            },
+            "status": {"privacyStatus": "private"},
+        }
+        media = MediaFileUpload(video_path, mimetype="video/mp4", resumable=True, chunksize=5 * 1024 * 1024)
+        insert_req = youtube.videos().insert(part="snippet,status", body=body, media_body=media)
+
+        response = None
+        while response is None:
+            status, response = insert_req.next_chunk()
+            if status:
+                pct = int(status.resumable_progress / status.total_size * 60) + 30
+                with yt_uploads_lock:
+                    yt_uploads[upload_id]["progress"] = min(pct, 89)
+
+        video_id = response["id"]
+        Path(video_path).unlink(missing_ok=True)
+
+        with yt_uploads_lock:
+            yt_uploads[upload_id]["status"] = "done"
+            yt_uploads[upload_id]["progress"] = 100
+            yt_uploads[upload_id]["video_id"] = video_id
+            yt_uploads[upload_id]["video_url"] = f"https://youtube.com/watch?v={video_id}"
+
+    except Exception as e:
+        if video_path:
+            Path(video_path).unlink(missing_ok=True)
+        with yt_uploads_lock:
+            yt_uploads[upload_id]["status"] = "error"
+            yt_uploads[upload_id]["error"] = str(e)
+
+
+@app.route("/upload-to-youtube/<job_id>", methods=["POST"])
+def upload_to_youtube(job_id):
+    creds_data = session.get("yt_credentials")
+    if not creds_data:
+        if not os.environ.get("GOOGLE_CLIENT_ID"):
+            return jsonify({"error": "YouTube upload not configured — add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in Secrets."}), 503
+        return jsonify({"needs_auth": True})
+
     with jobs_lock:
         job = jobs.get(job_id)
-
     if not job or not job.get("output_file"):
-        return "Not found", 404, {"Content-Type": "text/plain"}
+        return jsonify({"error": "Job not found."}), 404
+    if not Path(job["output_file"]).exists():
+        return jsonify({"error": "File was cleaned up. Download it first before uploading."}), 410
 
-    original = Path(job["output_file"])
-    if not original.exists():
-        return "Original file no longer available", 404, {"Content-Type": "text/plain"}
+    upload_id = uuid.uuid4().hex[:12]
+    with yt_uploads_lock:
+        yt_uploads[upload_id] = {"status": "queued", "progress": 0}
+    threading.Thread(target=_do_yt_upload, args=(upload_id, dict(job), creds_data), daemon=True).start()
+    return jsonify({"upload_id": upload_id})
 
-    try:
-        speed = float(request.args.get("speed", 1.0))
-        pitch = int(request.args.get("pitch", 0))
-    except (ValueError, TypeError):
-        return "Invalid parameters", 400, {"Content-Type": "text/plain"}
 
-    speed = max(0.5, min(2.0, round(speed, 4)))
-    pitch = max(-6, min(6, pitch))
+@app.route("/upload-status/<upload_id>")
+def yt_upload_status_route(upload_id):
+    with yt_uploads_lock:
+        info = yt_uploads.get(upload_id)
+    if not info:
+        return jsonify({"error": "Not found"}), 404
+    return jsonify(info)
 
-    dl_name = f"{sanitize_filename(job.get('title', 'vocals'))} (remix).mp3"
-
-    # No changes → send original directly
-    if speed == 1.0 and pitch == 0:
-        return send_file(str(original), mimetype="audio/mpeg",
-                         as_attachment=True, download_name=dl_name)
-
-    # Build filter chain
-    filters = []
-    if pitch != 0:
-        factor = 2 ** (pitch / 12)
-        filters.append(f"asetrate=44100*{factor:.6f}")
-        combined_tempo = speed / factor   # asetrate shifts speed too; compensate
-    else:
-        combined_tempo = speed
-
-    filters.extend(_build_atempo_chain(combined_tempo))
-    if not filters:
-        filters = ["anull"]
-
-    remix_path = Path(f"/tmp/voicelift/remix_{job_id}_{uuid.uuid4().hex[:8]}.mp3")
-    remix_path.parent.mkdir(parents=True, exist_ok=True)
-
-    try:
-        subprocess.run(
-            ["ffmpeg", "-y", "-i", str(original),
-             "-filter:a", ",".join(filters),
-             "-b:a", "320k", "-f", "mp3", str(remix_path)],
-            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-            check=True, timeout=120,
-        )
-    except subprocess.CalledProcessError:
-        return "Remix processing failed", 500, {"Content-Type": "text/plain"}
-
-    def _del_remix():
-        time.sleep(60)
-        try:
-            remix_path.unlink(missing_ok=True)
-        except Exception:
-            pass
-
-    threading.Thread(target=_del_remix, daemon=True).start()
-
-    return send_file(str(remix_path), mimetype="audio/mpeg",
-                     as_attachment=True, download_name=dl_name)
 
 
 # ─── Cleanup thread ───────────────────────────────────────────
