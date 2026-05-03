@@ -1702,7 +1702,7 @@ function startPolling(jobId) {
           (j.card.classList.contains('is-active') || !j.card.classList.contains('is-done'))
         ).length;
         const s = getLocalStats();
-        const avgSecs = s.avgSongTime || 150;
+        const avgSecs = s.avgSongTime || 65;
         const etaMins = Math.max(1, Math.round((myPos * avgSecs) / 60));
         const etaDisplay = etaMins >= 60
           ? `~${(etaMins / 60).toFixed(1)} ${T('eta.hr')}`
