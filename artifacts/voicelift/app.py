@@ -30,6 +30,15 @@ jobs_lock = threading.Lock()
 # Single sequential queue — one song at a time
 job_queue = queue_module.Queue()
 
+# ── Look-ahead prefetch ───────────────────────────────────────
+# Tracks submission order so we can find the next queued job
+job_order = []           # [(job_id, item), …] in submission order
+job_order_lock = threading.Lock()
+
+prefetch_cache = {}      # job_id -> audio_file_path (download done)
+prefetch_active = set()  # job_ids currently being prefetched
+prefetch_lock = threading.Lock()
+
 
 # ─── Stats ────────────────────────────────────────────────────
 stats_lock = threading.Lock()
@@ -242,6 +251,8 @@ def process():
                 "thumbnail": item.get("thumbnail", ""),
                 "created_at": time.time(),
             }
+        with job_order_lock:
+            job_order.append((job_id, item))
         job_queue.put((job_id, item))
         job_results.append({"item_id": item.get("id", ""), "job_id": job_id})
 
@@ -338,31 +349,44 @@ def process_item(job_id, item):
         job_output_dir.mkdir(parents=True, exist_ok=True)
         demucs_out_dir.mkdir(parents=True, exist_ok=True)
 
-        # ── Stage 1: Download ──────────────────────────────────
-        update_job(job_id, status="downloading", progress=10)
-
+        # ── Stage 1: Download (or use prefetched file) ─────────
         url = item.get("url", "")
         source = item.get("source", "youtube")
         title = item.get("title", "vocals")
         quality = item.get("quality", "320k")
 
-        if source == "local":
-            src = Path(url)
-            if not src.exists():
-                raise Exception("Uploaded file not found on server")
-            dst = job_input_dir / src.name
-            shutil.copy2(str(src), str(dst))
+        with prefetch_lock:
+            prefetched = prefetch_cache.pop(job_id, None)
+
+        if prefetched and Path(prefetched).exists():
+            # Already downloaded by the previous job's prefetch thread
+            update_job(job_id, status="downloading", progress=28)
+            dst = job_input_dir / Path(prefetched).name
+            shutil.move(prefetched, str(dst))
+            shutil.rmtree(str(INPUT_DIR / f"pre_{job_id}"), ignore_errors=True)
             audio_file = str(dst)
-            shutil.rmtree(str(src.parent), ignore_errors=True)
-        elif source == "spotify":
-            audio_file = download_spotify(job_id, url, job_input_dir)
         else:
-            audio_file = download_youtube(job_id, url, job_input_dir)
+            update_job(job_id, status="downloading", progress=10)
+            if source == "local":
+                src = Path(url)
+                if not src.exists():
+                    raise Exception("Uploaded file not found on server")
+                dst = job_input_dir / src.name
+                shutil.copy2(str(src), str(dst))
+                audio_file = str(dst)
+                shutil.rmtree(str(src.parent), ignore_errors=True)
+            elif source == "spotify":
+                audio_file = download_spotify(job_id, url, job_input_dir)
+            else:
+                audio_file = download_youtube(job_id, url, job_input_dir)
 
         if not audio_file or not Path(audio_file).exists():
             raise Exception("Download failed — audio file not found")
 
         update_job(job_id, status="processing", progress=35)
+
+        # ── Kick off prefetch of next queued job ───────────────
+        threading.Thread(target=_prefetch_next, args=(job_id,), daemon=True).start()
 
         # ── Stage 2: Separate (Demucs) ─────────────────────────
         # Stream stderr so it is never buffered in Python RAM
@@ -532,6 +556,54 @@ def embed_metadata(mp3_path, title, artist, album, cover_data=None, cover_mime=N
         tags.save(str(mp3_path))
     except Exception:
         pass  # Never fail the job over metadata
+
+
+def _prefetch_next(current_job_id):
+    """While Demucs runs on current_job_id, download the next queued job's audio."""
+    with job_order_lock:
+        order_snapshot = list(job_order)
+
+    ids = [jid for jid, _ in order_snapshot]
+    try:
+        idx = ids.index(current_job_id)
+    except ValueError:
+        return
+
+    for next_jid, next_item in order_snapshot[idx + 1:]:
+        with jobs_lock:
+            next_status = jobs.get(next_jid, {}).get("status")
+        if next_status != "queued":
+            continue
+
+        with prefetch_lock:
+            if next_jid in prefetch_active or next_jid in prefetch_cache:
+                return
+            prefetch_active.add(next_jid)
+
+        source = next_item.get("source", "youtube")
+        url = next_item.get("url", "")
+        prefetch_dir = INPUT_DIR / f"pre_{next_jid}"
+
+        try:
+            prefetch_dir.mkdir(parents=True, exist_ok=True)
+            if source == "local":
+                audio_file = url  # already on disk
+            elif source == "spotify":
+                audio_file = download_spotify(next_jid, url, prefetch_dir)
+            else:
+                audio_file = download_youtube(next_jid, url, prefetch_dir)
+
+            if audio_file and Path(audio_file).exists():
+                with prefetch_lock:
+                    prefetch_cache[next_jid] = audio_file
+            else:
+                shutil.rmtree(str(prefetch_dir), ignore_errors=True)
+        except Exception:
+            shutil.rmtree(str(prefetch_dir), ignore_errors=True)
+        finally:
+            with prefetch_lock:
+                prefetch_active.discard(next_jid)
+        return  # Only prefetch the very next queued job
 
 
 def download_youtube(job_id, url, output_dir):
