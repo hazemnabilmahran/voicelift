@@ -404,6 +404,24 @@
     }
     .error-banner.visible { display: flex; }
 
+    .spotify-setup-banner {
+      display: none; flex-direction: column; gap: 10px;
+      background: rgba(29,185,84,0.08);
+      border: 1px solid rgba(29,185,84,0.35);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+      font-size: 14px; color: #86efac;
+      margin-bottom: 20px;
+    }
+    .spotify-setup-banner.visible { display: flex; }
+    .spotify-setup-banner strong { color: #4ade80; font-size: 15px; }
+    .spotify-setup-banner ol { margin: 4px 0 0 0; padding-inline-start: 20px; line-height: 1.9; color: #bbf7d0; }
+    .spotify-setup-banner a { color: #4ade80; }
+    .spotify-setup-banner .ssp-close {
+      align-self: flex-end; background: none; border: none;
+      color: #86efac; cursor: pointer; font-size: 18px; padding: 0;
+    }
+
     .url-input-wrapper {
       display: flex; gap: 10px; margin-bottom: 20px;
     }
@@ -923,6 +941,21 @@
       <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
     </svg>
     <span id="errorText"></span>
+  </div>
+
+  <div class="spotify-setup-banner" id="spotifySetupBanner">
+    <button class="ssp-close" onclick="document.getElementById('spotifySetupBanner').classList.remove('visible')" title="إغلاق">✕</button>
+    <strong id="spotifySetupTitle">🎵 لتفعيل Spotify — أضف مفاتيح API مجانية</strong>
+    <ol id="spotifySetupSteps">
+      <li>افتح <a href="https://developer.spotify.com/dashboard" target="_blank">developer.spotify.com/dashboard</a> وسجّل دخول</li>
+      <li>اضغط <strong>Create app</strong> — اسم أي شيء، Redirect URI: <code>http://localhost</code></li>
+      <li>في إعدادات الـ App افتح <strong>Settings</strong> وانسخ <strong>Client ID</strong> و<strong>Client Secret</strong></li>
+      <li>في Replit افتح <strong>Secrets</strong> وأضف:<br>
+        <code>SPOTIFY_CLIENT_ID</code> = Client ID<br>
+        <code>SPOTIFY_CLIENT_SECRET</code> = Client Secret
+      </li>
+      <li>أعد تشغيل الـ workflow ثم جرّب مرة أخرى</li>
+    </ol>
   </div>
 
   <div class="url-input-wrapper">
@@ -1499,6 +1532,7 @@ async function loadUrl() {
   if (!url) { showError(T('err.enter.url')); return; }
   setLoading(true);
   document.getElementById('errorBanner').classList.remove('visible');
+  document.getElementById('spotifySetupBanner').classList.remove('visible');
   try {
     const res = await fetch('/resolve', {
       method: 'POST',
@@ -1506,7 +1540,14 @@ async function loadUrl() {
       body: JSON.stringify({ url }),
     });
     const data = await res.json();
-    if (!res.ok) { showError(data.error || T('err.load.url')); return; }
+    if (!res.ok) {
+      if (data.error === 'spotify_no_credentials') {
+        showSpotifySetup();
+      } else {
+        showError(data.error || T('err.load.url'));
+      }
+      return;
+    }
 
     resolvedItems = data.items || [];
     selectedIds = new Set(resolvedItems.map(i => i.id));
@@ -1524,6 +1565,37 @@ async function loadUrl() {
   } finally {
     setLoading(false);
   }
+}
+
+function showSpotifySetup() {
+  const ar = currentLang === 'ar';
+  document.getElementById('spotifySetupTitle').textContent = ar
+    ? '🎵 لتفعيل Spotify — أضف مفاتيح API مجانية'
+    : '🎵 To enable Spotify — add free API keys';
+  const steps = document.getElementById('spotifySetupSteps');
+  if (ar) {
+    steps.innerHTML = `
+      <li>افتح <a href="https://developer.spotify.com/dashboard" target="_blank">developer.spotify.com/dashboard</a> وسجّل دخول</li>
+      <li>اضغط <strong>Create app</strong> — اسم أي شيء، Redirect URI: <code>http://localhost</code></li>
+      <li>في إعدادات الـ App افتح <strong>Settings</strong> وانسخ <strong>Client ID</strong> و<strong>Client Secret</strong></li>
+      <li>في Replit افتح <strong>Secrets</strong> وأضف:<br>
+        <code>SPOTIFY_CLIENT_ID</code> = Client ID<br>
+        <code>SPOTIFY_CLIENT_SECRET</code> = Client Secret
+      </li>
+      <li>أعد تشغيل الـ workflow ثم جرّب مرة أخرى</li>`;
+  } else {
+    steps.innerHTML = `
+      <li>Go to <a href="https://developer.spotify.com/dashboard" target="_blank">developer.spotify.com/dashboard</a> and log in</li>
+      <li>Click <strong>Create app</strong> — any name, Redirect URI: <code>http://localhost</code></li>
+      <li>In your app's <strong>Settings</strong>, copy the <strong>Client ID</strong> and <strong>Client Secret</strong></li>
+      <li>In Replit, open <strong>Secrets</strong> and add:<br>
+        <code>SPOTIFY_CLIENT_ID</code> = your Client ID<br>
+        <code>SPOTIFY_CLIENT_SECRET</code> = your Client Secret
+      </li>
+      <li>Restart the workflow and try again</li>`;
+  }
+  document.getElementById('spotifySetupBanner').classList.add('visible');
+  document.getElementById('spotifySetupBanner').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 
 // ─── Section 2: Playlist ──────────────────────────────────────
