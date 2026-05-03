@@ -2,7 +2,18 @@
 Wrapper around demucs that replaces torchaudio.save with soundfile.write
 so torchcodec is never invoked.
 """
+import os
 import sys
+
+_NCPU = str(os.cpu_count() or 4)
+os.environ.setdefault("OMP_NUM_THREADS",      _NCPU)
+os.environ.setdefault("MKL_NUM_THREADS",      _NCPU)
+os.environ.setdefault("OPENBLAS_NUM_THREADS", _NCPU)
+
+import torch
+torch.set_num_threads(int(_NCPU))
+torch.set_num_interop_threads(max(2, int(_NCPU) // 2))
+
 import numpy as np
 import soundfile as sf
 import torchaudio

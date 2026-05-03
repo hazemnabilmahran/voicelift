@@ -338,10 +338,32 @@ def queue_worker():
         finally:
             job_queue.task_done()
 
+_NCPU = os.cpu_count() or 4
+_DEMUCS_ENV = {
+    **os.environ,
+    "OMP_NUM_THREADS": str(_NCPU),
+    "MKL_NUM_THREADS": str(_NCPU),
+    "OPENBLAS_NUM_THREADS": str(_NCPU),
+    "NUMEXPR_NUM_THREADS": str(_NCPU),
+}
+
+def _shm_dir(job_id):
+    """Use RAM disk when enough space is available, else fall back to disk."""
+    shm = Path(f"/dev/shm/vl_{job_id}")
+    try:
+        st = os.statvfs("/dev/shm")
+        free_mb = (st.f_frsize * st.f_bavail) // (1024 * 1024)
+        if free_mb >= 800:          # need ~600-800 MB for mdx_extra working files
+            return shm
+    except Exception:
+        pass
+    return BASE_DIR / "output" / job_id / "demucs"
+
+
 def process_item(job_id, item):
     job_input_dir = INPUT_DIR / job_id
     job_output_dir = OUTPUT_DIR / job_id
-    demucs_out_dir = job_output_dir / "demucs"   # isolated subdir for demucs
+    demucs_out_dir = _shm_dir(job_id)   # RAM disk when space allows
     started_at = time.time()
 
     try:
@@ -395,12 +417,14 @@ def process_item(job_id, item):
                 "python", "/home/runner/workspace/artifacts/voicelift/demucs_runner.py",
                 "--two-stems=vocals",
                 "-n", "mdx_extra",
+                "-j", str(_NCPU),
                 "-o", str(demucs_out_dir),
                 str(audio_file),
             ],
             stdout=subprocess.DEVNULL,
             stderr=subprocess.PIPE,
             text=True,
+            env=_DEMUCS_ENV,
         )
 
         update_job(job_id, progress=45)
