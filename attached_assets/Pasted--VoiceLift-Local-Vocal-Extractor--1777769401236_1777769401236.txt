@@ -1,0 +1,58 @@
+============================================================
+  VoiceLift Local — Vocal Extractor
+============================================================
+
+  Paste YouTube playlist / album / single URL:
+  > https://music.youtube.com/playlist?list=PLUDCkY9CnIXvzmKgpkBa3eA8D48wwhx3_&si=VdvNuX3gPzyQVSqL
+
+  Output quality? [1] 320k MP3  [2] 128k MP3  [3] WAV
+  > 1
+
+  Detecting hardware…
+  No GPU found — using CPU (slower)
+
+  Fetching playlist info…
+  Found 220 song(s)
+
+[1/220] hotline (edit)
+ERROR: Postprocessing: ffprobe and ffmpeg not found. Please install or provide the path using --ffmpeg-location
+
+  ⚠️  Error on 'hotline (edit)': ERROR: Postprocessing: ffprobe and ffmpeg not found. Please install or provide the path using --ffmpeg-location
+[2/220] death bed (coffee for your head)
+ERROR: Postprocessing: ffprobe and ffmpeg not found. Please install or provide the path using --ffmpeg-location
+
+  ⚠️  Error on 'death bed (coffee for your head)': ERROR: Postprocessing: ffprobe and ffmpeg not found. Please install or provide the path using --ffmpeg-location
+[3/220] Yazmeely
+ERROR: Postprocessing: ffprobe and ffmpeg not found. Please install or provide the path using --ffmpeg-location
+
+  ⚠️  Error on 'Yazmeely': ERROR: Postprocessing: ffprobe and ffmpeg not found. Please install or provide the path using --ffmpeg-location
+[4/220] Tek It
+ERROR: Postprocessing: ffprobe and ffmpeg not found. Please install or provide the path using --ffmpeg-location
+
+  ⚠️  Error on 'Tek It': ERROR: Postprocessing: ffprobe and ffmpeg not found. Please install or provide the path using --ffmpeg-location
+[5/220] People You Know
+ERROR: Postprocessing: ffprobe and ffmpeg not found. Please install or provide the path using --ffmpeg-location
+
+  ⚠️  Error on 'People You Know': ERROR: Postprocessing: ffprobe and ffmpeg not found. Please install or provide the path using --ffmpeg-location
+[6/220] Someone To Stay
+ERROR: Postprocessing: ffprobe and ffmpeg not found. Please install or provide the path using --ffmpeg-location
+
+  ⚠️  Error on 'Someone To Stay': ERROR: Postprocessing: ffprobe and ffmpeg not found. Please install or provide the path using --ffmpeg-location
+[7/220] Good Looking
+ERROR: Postprocessing: ffprobe and ffmpeg not found. Please install or provide the path using --ffmpeg-location
+
+  ⚠️  Error on 'Good Looking': ERROR: Postprocessing: ffprobe and ffmpeg not found. Please install or provide the path using --ffmpeg-location
+[8/220] Novocaine 2
+ERROR: Postprocessing: ffprobe and ffmpeg not found. Please install or provide the path using --ffmpeg-location
+
+  ⚠️  Error on 'Novocaine 2': ERROR: Postprocessing: ffprobe and ffmpeg not found. Please install or provide the path using --ffmpeg-location
+[9/220] Amira
+ERROR: Postprocessing: ffprobe and ffmpeg not found. Please install or provide the path using --ffmpeg-location
+
+  ⚠️  Error on 'Amira': ERROR: Postprocessing: ffprobe and ffmpeg not found. Please install or provide the path using --ffmpeg-location
+[10/220] Taree2 Egbari Acoustic Version
+ERROR: Postprocessing: ffprobe and ffmpeg not found. Please install or provide the path using --ffmpeg-location
+
+  ⚠️  Error on 'Taree2 Egbari Acoustic Version': ERROR: Postprocessing: ffprobe and ffmpeg not found. Please install or provide the path using --ffmpeg-location
+[11/220] Rez2Y
+[download]   0.1% of    3.32MiB at    4.64KiB/s ETA 12:12
