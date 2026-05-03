@@ -38,3 +38,9 @@ externalPort = 3000
 [nix]
 channel = "stable-25_05"
 packages = ["ffmpeg-full", "libsndfile", "pkg-config"]
+
+[userenv]
+
+[userenv.shared]
+SPOTIFY_CLIENT_ID = "ef31f72262514eb4ba3de3cb9e6aefca"
+SPOTIFY_CLIENT_SECRET = "d7c253b99ed54ce19c918558afa07f95"
