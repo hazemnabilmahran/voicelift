@@ -217,9 +217,24 @@
     }
     body.light-mode header { background: rgba(245,245,245,0.93); }
 
+    /* ─── HEADER ACTIONS ─────────────────────── */
+    .header-actions {
+      margin-inline-start: auto;
+      display: flex; align-items: center; gap: 8px;
+    }
+    .lang-btn {
+      background: none; border: 1px solid var(--border);
+      border-radius: 8px; padding: 5px 10px;
+      font-size: 12px; font-weight: 700; letter-spacing: .5px;
+      color: var(--text); cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+      line-height: 1; font-family: 'Inter', sans-serif;
+    }
+    .lang-btn:hover { background: var(--surface2); border-color: var(--accent); }
+
     /* ─── THEME TOGGLE ───────────────────────── */
     .theme-toggle {
-      margin-inline-start: auto; background: none; border: 1px solid var(--border);
+      background: none; border: 1px solid var(--border);
       border-radius: 8px; padding: 5px 9px; font-size: 15px;
       cursor: pointer; transition: border-color 0.2s, background 0.2s;
       line-height: 1;
@@ -681,7 +696,10 @@
     <svg viewBox="0 0 24 24"><path d="M12 3a4 4 0 0 1 4 4v5a4 4 0 0 1-8 0V7a4 4 0 0 1 4-4zm-6.5 9a.5.5 0 0 1 .5.5 6 6 0 0 0 12 0 .5.5 0 0 1 1 0 7 7 0 0 1-6.5 6.97V21h2a.5.5 0 0 1 0 1h-5a.5.5 0 0 1 0-1h2v-1.53A7 7 0 0 1 5 12.5a.5.5 0 0 1 .5-.5z"/></svg>
   </div>
   <div class="logo-text">Voice<span>Lift</span></div>
-  <button class="theme-toggle" id="themeToggle" onclick="toggleTheme()" title="Toggle light/dark mode">🌙</button>
+  <div class="header-actions">
+    <button id="langToggle" class="lang-btn" onclick="setLang(currentLang === 'ar' ? 'en' : 'ar')" title="Language / اللغة">EN</button>
+    <button class="theme-toggle" id="themeToggle" onclick="toggleTheme()" title="Toggle light/dark mode">🌙</button>
+  </div>
 </header>
 
 <!-- ═══════════════════════════════════════════
@@ -1028,28 +1046,27 @@ async function handleFileUpload(input) {
   const loadBtnText = document.getElementById('loadBtnText');
   loadBtn.disabled = true;
   loadSpinner.style.display = 'inline-block';
-  loadBtnText.textContent = 'جار الرفع…';
+  loadBtnText.textContent = T('uploading');
   const form = new FormData();
   form.append('file', file);
   try {
     const res = await fetch('/upload', { method: 'POST', body: form });
     const data = await res.json();
-    if (!res.ok) { showError(data.error || 'فشل الرفع.'); return; }
+    if (!res.ok) { showError(data.error || T('err.upload')); return; }
     resolvedItems = data.items || [];
     selectedIds = new Set(resolvedItems.map(i => i.id));
-    document.getElementById('playlistName').textContent = resolvedItems[0]?.title || 'ملف مرفوع';
-    document.getElementById('playlistCount').textContent =
-      `${resolvedItems.length} مسار`;
+    document.getElementById('playlistName').textContent = resolvedItems[0]?.title || T('uploaded.file');
+    document.getElementById('playlistCount').textContent = T('tracks', resolvedItems.length);
     renderSongList();
     updateProcessBtn();
     document.getElementById('playlistSection').classList.add('visible', 'fade-in-up');
     document.getElementById('playlistSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
   } catch (e) {
-    showError('فشل الرفع — خطأ في الشبكة.');
+    showError(T('err.upload.network'));
   } finally {
     loadBtn.disabled = false;
     loadSpinner.style.display = 'none';
-    loadBtnText.textContent = 'بحث';
+    loadBtnText.textContent = T('load');
     input.value = '';
   }
 }
@@ -1062,14 +1079,211 @@ async function requestNotificationPermission() {
 }
 function sendDoneNotification(title) {
   if ('Notification' in window && Notification.permission === 'granted') {
-    new Notification('VoiceLift — تم!', {
-      body: `"${title}" — الصوت جاهز للتحميل.`,
+    new Notification(T('notify.title'), {
+      body: `"${title}" ${T('notify.body')}`,
       silent: true,
     });
   }
 }
 
+// ─── Internationalisation ─────────────────────────────────────
+const STRINGS = {
+  ar: {
+    'status.queued':        'في انتظار الدور',
+    'status.downloading':   'جار التحميل…',
+    'status.processing':    'جار إزالة الموسيقى…',
+    'status.done':          'تم — جار الحفظ على جهازك…',
+    'status.cancelled':     'تم الإلغاء',
+    'vocals.ready':         '✅ الصوت جاهز',
+    'btn.download':         '⬇ تحميل',
+    'btn.retry':            'إعادة المحاولة',
+    'err.generic':          'حدث خطأ.',
+    'notify.title':         'VoiceLift — تم!',
+    'notify.body':          '— الصوت جاهز للتحميل.',
+    'no.songs':             'لا توجد أغاني محددة',
+    'songs.selected':       n => `${n} ${n === 1 ? 'أغنية محددة' : 'أغاني محددة'}`,
+    'remove.music':         n => `إزالة الموسيقى من المحدد${n > 0 ? ` (${n})` : ''}`,
+    'done.all':             'اكتمل! 🎉',
+    'done.tracks':          n => `${n} ${n === 1 ? 'مسار صوتي جاهز' : 'مسارات صوتية جاهزة'}.`,
+    'err.enter.url':        'أدخل رابطاً أو اسم أغنية أولاً.',
+    'err.load.url':         'فشل تحميل الرابط.',
+    'err.network':          'خطأ في الشبكة — هل السيرفر يعمل؟',
+    'err.upload':           'فشل الرفع.',
+    'err.upload.network':   'فشل الرفع — خطأ في الشبكة.',
+    'err.process':          'فشل بدء المعالجة.',
+    'err.process.network':  'فشل بدء المعالجة — خطأ في الشبكة.',
+    'err.retry':            'فشلت إعادة المحاولة.',
+    'err.retry.network':    'فشلت إعادة المحاولة — خطأ في الشبكة.',
+    'err.zip':              'فشل تحميل ZIP. جرّب تحميل الأغاني بشكل منفرد.',
+    'zip.preparing':        '⏳ جار تحضير ZIP…',
+    'zip.done':             '✅ تم التحميل!',
+    'zip.btn':              '⬇ تحميل الكل ZIP',
+    'uploading':            'جار الرفع…',
+    'upload.file':          '📂 رفع ملف',
+    'uploaded.file':        'ملف مرفوع',
+    'playlist':             'قائمة تشغيل',
+    'tracks':               n => `${n} مسار`,
+    'load':                 'بحث',
+    'history.download':     '⬇ إعادة التحميل',
+    'drag.hint':            'اسحب لإعادة الترتيب',
+    'cancel.title':         'إلغاء',
+  },
+  en: {
+    'status.queued':        'Waiting in queue',
+    'status.downloading':   'Downloading audio…',
+    'status.processing':    'Removing music…',
+    'status.done':          'Done — saving to your device…',
+    'status.cancelled':     'Cancelled',
+    'vocals.ready':         '✅ Vocals ready',
+    'btn.download':         '⬇ Download',
+    'btn.retry':            'Retry',
+    'err.generic':          'An error occurred.',
+    'notify.title':         'VoiceLift — Done!',
+    'notify.body':          '— vocals are ready to download.',
+    'no.songs':             'No songs selected',
+    'songs.selected':       n => `${n} song${n !== 1 ? 's' : ''} selected`,
+    'remove.music':         n => `Remove Music from Selected${n > 0 ? ` (${n})` : ''}`,
+    'done.all':             'All Done! 🎉',
+    'done.tracks':          n => `${n} vocal track${n !== 1 ? 's' : ''} ready.`,
+    'err.enter.url':        'Please enter a link or song name first.',
+    'err.load.url':         'Failed to load URL.',
+    'err.network':          'Network error — is the server running?',
+    'err.upload':           'Upload failed.',
+    'err.upload.network':   'Upload failed — network error.',
+    'err.process':          'Failed to start processing.',
+    'err.process.network':  'Failed to start processing — network error.',
+    'err.retry':            'Retry failed.',
+    'err.retry.network':    'Retry failed — network error.',
+    'err.zip':              'ZIP download failed. Try downloading songs individually.',
+    'zip.preparing':        '⏳ Preparing ZIP…',
+    'zip.done':             '✅ Downloaded!',
+    'zip.btn':              '⬇ Download All as ZIP',
+    'uploading':            'Uploading…',
+    'upload.file':          '📂 Upload File',
+    'uploaded.file':        'Uploaded File',
+    'playlist':             'Playlist',
+    'tracks':               n => `${n} track${n !== 1 ? 's' : ''}`,
+    'load':                 'Load',
+    'history.download':     '⬇ Download Again',
+    'drag.hint':            'Drag to reorder',
+    'cancel.title':         'Cancel',
+  },
+};
+
+let currentLang = localStorage.getItem('vl_lang') || 'ar';
+
+function T(key, ...args) {
+  const val = STRINGS[currentLang]?.[key] ?? STRINGS.ar[key];
+  return typeof val === 'function' ? val(...args) : (val ?? key);
+}
+
+function setLang(lang) {
+  currentLang = lang;
+  localStorage.setItem('vl_lang', lang);
+  applyLang(lang);
+}
+
+function applyLang(lang) {
+  const ar = lang === 'ar';
+  document.documentElement.lang = lang;
+  document.documentElement.dir = ar ? 'rtl' : 'ltr';
+  document.body.style.fontFamily = ar ? "'Cairo','Inter',sans-serif" : "'Inter',sans-serif";
+  document.title = ar ? 'VoiceLift — استخراج الصوت' : 'VoiceLift — Extract Vocals';
+  const lg = document.getElementById('langToggle');
+  if (lg) lg.textContent = ar ? 'EN' : 'ع';
+
+  // Hero
+  const heroH1 = document.querySelector('.hero h1');
+  if (heroH1) heroH1.innerHTML = ar
+    ? 'الموسيقى خارج.<br><span class="green">الصوت داخل.</span>'
+    : 'Music Out.<br><span class="green">Voice In.</span>';
+  const heroP = document.querySelector('.hero p');
+  if (heroP) heroP.textContent = ar
+    ? 'أزل الموسيقى من أي أغنية على يوتيوب أو سبوتيفاي — فوراً.'
+    : 'Remove background music from any song on YouTube or Spotify — instantly.';
+  const heroCta = document.querySelector('.hero-cta');
+  if (heroCta) heroCta.textContent = ar ? 'جرّب الآن ←' : 'Try it now →';
+
+  // How it works & Features sections
+  const sections = document.querySelectorAll('.section');
+  if (sections[0]) {
+    sections[0].querySelector('.section-label').textContent = ar ? 'كيف يعمل' : 'How it works';
+    sections[0].querySelector('.section-title').textContent = ar ? 'ثلاث خطوات للصوت النقي' : 'Three steps to vocal clarity';
+    const stepsD = [
+      { ar: ['الصق رابط','ضع أي رابط من يوتيوب أو يوتيوب ميوزيك أو سبوتيفاي — أغنية واحدة أو قائمة كاملة.'], en: ['Paste a link','Drop any YouTube, YouTube Music, or Spotify link — single track or full playlist.'] },
+      { ar: ['اختر أغانيك','تصفّح قائمة الأغاني واختر ما تريد استخراج الصوت منه.'], en: ['Pick your songs','Browse the track list and check the ones you want to extract vocals from.'] },
+      { ar: ['حمّل الصوت','تُعالج كل أغنية بالترتيب، ويُحمَّل الصوت تلقائياً فور انتهاء المعالجة.'], en: ['Download vocals','Each song is processed one by one. Your browser downloads the vocals the moment it\'s ready.'] },
+    ];
+    sections[0].querySelectorAll('.step').forEach((s, i) => {
+      if (stepsD[i]) { s.querySelector('h3').textContent = stepsD[i][lang][0]; s.querySelector('p').textContent = stepsD[i][lang][1]; }
+    });
+  }
+  document.querySelectorAll('.stat-label').forEach((el, i) => {
+    el.textContent = [ar ? '🎵 أغاني مُعالَجة' : '🎵 Songs Processed', ar ? '📅 أغاني اليوم' : "📅 Today's Songs", ar ? '⏱ وقت تم توفيره' : '⏱ Time Saved (est.)'][i] ?? el.textContent;
+  });
+  if (sections[1]) {
+    sections[1].querySelector('.section-label').textContent = ar ? 'المميزات' : 'Features';
+    sections[1].querySelector('.section-title').textContent = ar ? 'بُني ليكون بسيطاً' : 'Built to be simple';
+    const featsD = [
+      { ar: ['صوت بدون موسيقى','صوت نقي تماماً بدون أي موسيقى خلفية باستخدام نموذج الذكاء الاصطناعي MDX.'], en: ['Vocals Only','Crystal clear voice, zero background music using the MDX AI model.'] },
+      { ar: ['قوائم كاملة','الصق رابط قائمة تشغيل، اختر الأغاني، وعالجها كلها دفعةً واحدة.'], en: ['Full Playlists','Paste a playlist URL, select the songs you want, and process them all.'] },
+      { ar: ['واحدة تلو الأخرى','تُحمَّل كل أغنية فور انتهاء معالجتها — دون انتظار بقية القائمة.'], en: ['One by One','Each song downloads the moment its vocals are extracted — no waiting for the batch.'] },
+      { ar: ['لا تخزين','تُحذف الملفات من السيرفر فور تحميلها — لا شيء يُحفظ.'], en: ['Zero Storage','Files are deleted from the server instantly after your download — nothing is kept.'] },
+    ];
+    sections[1].querySelectorAll('.feature-card').forEach((el, i) => {
+      if (featsD[i]) { el.querySelector('h3').textContent = featsD[i][lang][0]; el.querySelector('p').textContent = featsD[i][lang][1]; }
+    });
+  }
+
+  // App section
+  const aTitle = document.querySelector('.app-section-title');
+  if (aTitle) aTitle.textContent = ar ? 'استخراج الصوت' : 'Extract Vocals';
+  const aSub = document.querySelector('.app-section-sub');
+  if (aSub) aSub.textContent = ar ? 'الصق رابط يوتيوب أو سبوتيفاي لاستخراج الصوت' : 'Paste a YouTube or Spotify link to extract vocals';
+  const urlIn = document.getElementById('urlInput');
+  if (urlIn) urlIn.placeholder = ar ? 'الصق رابط يوتيوب أو سبوتيفاي هنا…' : 'Paste a YouTube, YouTube Music, or Spotify link…';
+  const lbt = document.getElementById('loadBtnText');
+  if (lbt && lbt.textContent.trim()) lbt.textContent = T('load');
+  const upBtn = document.querySelector('.btn-upload');
+  if (upBtn) upBtn.textContent = T('upload.file');
+  const upHint = document.querySelector('.upload-hint');
+  if (upHint) upHint.textContent = ar ? 'MP3، WAV، M4A، OGG، FLAC — تُعالج مباشرةً' : 'MP3, WAV, M4A, OGG, FLAC — processed directly';
+  const ghosts = document.querySelectorAll('.btn-ghost');
+  if (ghosts[0]) ghosts[0].textContent = ar ? 'تحديد الكل' : 'Select All';
+  if (ghosts[1]) ghosts[1].textContent = ar ? 'إلغاء التحديد' : 'Deselect All';
+  const qRow = document.querySelector('.quality-row span');
+  if (qRow) qRow.textContent = ar ? 'جودة الإخراج:' : 'Output quality:';
+
+  // Queue / Done / History / Modal / Footer
+  const qh2 = document.querySelector('.queue-section h2');
+  if (qh2) qh2.textContent = ar ? 'قائمة المعالجة' : 'Processing Queue';
+  const doneBtn = document.querySelector('.done-section .btn-primary');
+  if (doneBtn) doneBtn.textContent = ar ? 'معالجة أخرى' : 'Process Another';
+  const dlAll = document.getElementById('downloadAllBtn');
+  if (dlAll && !dlAll.disabled) dlAll.textContent = T('zip.btn');
+  const histTitle = document.querySelector('.history-title');
+  if (histTitle) histTitle.textContent = ar ? '⏱ سجل التحميل' : '⏱ Download History';
+  const clearBtn = document.querySelector('.btn-clear-history');
+  if (clearBtn) clearBtn.textContent = ar ? 'مسح السجل' : 'Clear History';
+  const mh3 = document.querySelector('.modal-box h3');
+  if (mh3) mh3.textContent = ar ? 'السماح بالتحميل؟' : 'Allow Downloads?';
+  const mp = document.querySelector('.modal-box p');
+  if (mp) mp.innerHTML = ar
+    ? 'ستُعالَج أغانيك واحدةً تلو الأخرى.<br>انقر <strong>بدء المعالجة</strong> للبدء — هذه النقرة تمنح متصفحك صلاحية تحميل كل ملف تلقائياً فور انتهائه.'
+    : 'Your songs will be processed one by one.<br>Click <strong>Start Processing</strong> to begin — this single click grants your browser permission to download each file automatically as it finishes.';
+  const mcBtn = document.querySelector('.btn-cancel');
+  if (mcBtn) mcBtn.textContent = ar ? 'إلغاء' : 'Cancel';
+  const msBtn = document.querySelector('.btn-start');
+  if (msBtn) msBtn.textContent = ar ? 'بدء المعالجة' : 'Start Processing';
+  const footer = document.querySelector('footer');
+  if (footer) footer.textContent = ar ? 'VoiceLift — صُنع للمبدعين وعشاق الموسيقى.' : 'VoiceLift — Built for creators, podcasters, and music lovers.';
+
+  renderHistory();
+  updateProcessBtn();
+}
+
 // ─── Init ─────────────────────────────────────────────────────
+applyLang(currentLang);
 renderHistory();
 
 // ─── App state ────────────────────────────────────────────────
@@ -1104,11 +1318,10 @@ function thumbHtml(src, thumbCls, phCls) {
 }
 function updateProcessBtn() {
   const n = selectedIds.size;
-  document.getElementById('processCount').textContent =
-    n === 0 ? 'لا توجد أغاني محددة' : `${n} ${n === 1 ? 'أغنية محددة' : 'أغاني محددة'}`;
+  document.getElementById('processCount').textContent = n === 0 ? T('no.songs') : T('songs.selected', n);
   const btn = document.getElementById('processBtn');
   btn.disabled = n === 0;
-  btn.textContent = n > 0 ? `إزالة الموسيقى من المحدد (${n})` : 'إزالة الموسيقى من المحدد';
+  btn.textContent = T('remove.music', n);
 }
 
 // ─── Section 1: Load URL ──────────────────────────────────────
@@ -1118,7 +1331,7 @@ document.getElementById('urlInput').addEventListener('keydown', e => {
 
 async function loadUrl() {
   const url = document.getElementById('urlInput').value.trim();
-  if (!url) { showError('أدخل رابطاً أو اسم أغنية أولاً.'); return; }
+  if (!url) { showError(T('err.enter.url')); return; }
   setLoading(true);
   document.getElementById('errorBanner').classList.remove('visible');
   try {
@@ -1128,22 +1341,21 @@ async function loadUrl() {
       body: JSON.stringify({ url }),
     });
     const data = await res.json();
-    if (!res.ok) { showError(data.error || 'فشل تحميل الرابط.'); return; }
+    if (!res.ok) { showError(data.error || T('err.load.url')); return; }
 
     resolvedItems = data.items || [];
     selectedIds = new Set(resolvedItems.map(i => i.id));
 
     document.getElementById('playlistName').textContent =
-      data.playlist_name || (data.type === 'single' ? resolvedItems[0]?.title : 'قائمة تشغيل');
-    document.getElementById('playlistCount').textContent =
-      `${resolvedItems.length} مسار`;
+      data.playlist_name || (data.type === 'single' ? resolvedItems[0]?.title : T('playlist'));
+    document.getElementById('playlistCount').textContent = T('tracks', resolvedItems.length);
 
     renderSongList();
     updateProcessBtn();
     document.getElementById('playlistSection').classList.add('visible', 'fade-in-up');
     document.getElementById('playlistSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
   } catch (err) {
-    showError('خطأ في الشبكة — هل السيرفر يعمل؟');
+    showError(T('err.network'));
   } finally {
     setLoading(false);
   }
@@ -1161,7 +1373,7 @@ function renderSongList() {
     card.dataset.id = item.id;
     card.draggable = true;
     card.innerHTML = `
-      <div class="drag-handle" title="اسحب لإعادة الترتيب">⠿</div>
+      <div class="drag-handle" title="${T('drag.hint')}">⠿</div>
       ${thumbHtml(item.thumbnail, 'song-thumb', 'song-thumb-placeholder')}
       <div class="song-info">
         <div class="song-title">${escHtml(item.title)}</div>
@@ -1251,7 +1463,7 @@ async function downloadAllZip() {
 
   const btn = document.getElementById('downloadAllBtn');
   btn.disabled = true;
-  btn.textContent = '⏳ جار تحضير ZIP…';
+  btn.textContent = T('zip.preparing');
 
   try {
     const jobIds = doneJobs.map(([jobId]) => jobId);
@@ -1270,12 +1482,12 @@ async function downloadAllZip() {
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 10000);
-    btn.textContent = '✅ تم التحميل!';
-    setTimeout(() => { btn.textContent = '⬇ تحميل الكل ZIP'; btn.disabled = false; }, 3000);
+    btn.textContent = T('zip.done');
+    setTimeout(() => { btn.textContent = T('zip.btn'); btn.disabled = false; }, 3000);
   } catch (e) {
-    btn.textContent = '⬇ تحميل الكل ZIP';
+    btn.textContent = T('zip.btn');
     btn.disabled = false;
-    alert('فشل تحميل ZIP. جرّب تحميل الأغاني بشكل منفرد.');
+    alert(T('err.zip'));
   }
 }
 
@@ -1308,7 +1520,7 @@ async function processSelected() {
       body: JSON.stringify({ items: itemsWithQuality }),
     });
     const data = await res.json();
-    if (!res.ok) { showError(data.error || 'فشل بدء المعالجة.'); return; }
+    if (!res.ok) { showError(data.error || T('err.process')); return; }
 
     data.jobs.forEach(({ item_id, job_id }) => {
       const item = resolvedItems.find(i => i.id === item_id);
@@ -1320,7 +1532,7 @@ async function processSelected() {
         if (topEl) {
           const cb = document.createElement('button');
           cb.className = 'btn-cancel-job';
-          cb.title = 'إلغاء';
+          cb.title = T('cancel.title');
           cb.textContent = '✕';
           cb.onclick = () => cancelJob(job_id, card, cb);
           topEl.appendChild(cb);
@@ -1329,7 +1541,7 @@ async function processSelected() {
       }
     });
   } catch (err) {
-    showError('فشل بدء المعالجة — خطأ في الشبكة.');
+    showError(T('err.process.network'));
   }
 }
 
@@ -1395,27 +1607,27 @@ function startPolling(jobId) {
         const avgSecs = s.avgSongTime || 150;
         const etaMins = Math.max(1, Math.round((myPos * avgSecs) / 60));
         const etaText = myPos > 0 ? ` — ~${etaMins} د` : '';
-        statusText.textContent = `في انتظار الدور${etaText}`;
+        statusText.textContent = `${T('status.queued')}${etaText}`;
         card.classList.remove('is-active');
         scheduleNext('queued');
 
       } else if (status === 'downloading') {
         iconEl.textContent = '⬇️';
-        statusText.textContent = 'جار التحميل…';
+        statusText.textContent = T('status.downloading');
         card.classList.add('is-active');
         if (!card._startTime) card._startTime = Date.now();
         scheduleNext('downloading');
 
       } else if (status === 'processing') {
         iconEl.textContent = '🎛️';
-        statusText.textContent = 'جار إزالة الموسيقى…';
+        statusText.textContent = T('status.processing');
         if (!card._startTime) card._startTime = Date.now();
         scheduleNext('processing');
 
       } else if (status === 'done') {
         stopped = true;
         iconEl.textContent = '✅';
-        statusText.textContent = 'تم — جار الحفظ على جهازك…';
+        statusText.textContent = T('status.done');
         dot.style.display = 'none';
         progressFill.style.width = '100%';
         card.classList.add('is-done');
@@ -1437,7 +1649,7 @@ function startPolling(jobId) {
         const fileExt = item.quality === 'wav' ? '.wav' : '.mp3';
         const audioMime = item.quality === 'wav' ? 'audio/wav' : 'audio/mpeg';
         progressArea.innerHTML = `
-          <div class="progress-label" style="color:var(--accent);margin-bottom:8px">✅ الصوت جاهز</div>
+          <div class="progress-label" style="color:var(--accent);margin-bottom:8px">${T('vocals.ready')}</div>
           <img class="waveform-preview" id="wv-${jobId}" alt="Waveform">
           <audio class="audio-preview" controls preload="none">
             <source src="/download/${jobId}?preview=1" type="${audioMime}">
@@ -1447,7 +1659,7 @@ function startPolling(jobId) {
               data-jobid="${jobId}"
               data-title="${safeTitle}"
               data-ext="${fileExt}"
-              onclick="triggerDownload(this.dataset.jobid, this.dataset.title, this.dataset.ext)">⬇ تحميل</button>
+              onclick="triggerDownload(this.dataset.jobid, this.dataset.title, this.dataset.ext)">${T('btn.download')}</button>
           </div>`;
 
         const wvImg = document.getElementById('wv-' + jobId);
@@ -1471,7 +1683,7 @@ function startPolling(jobId) {
         card.classList.add('is-error');
         card.classList.remove('is-active');
         card.querySelector('.btn-cancel-job')?.remove();
-        progressArea.innerHTML = `<div class="error-message">تم الإلغاء</div>`;
+        progressArea.innerHTML = `<div class="error-message">${T('status.cancelled')}</div>`;
         checkAllDone();
 
       } else if (status === 'error') {
@@ -1483,9 +1695,9 @@ function startPolling(jobId) {
         card.querySelector('.btn-cancel-job')?.remove();
 
         progressArea.innerHTML = `
-          <div class="error-message">${escHtml(error || 'حدث خطأ.')}</div>
+          <div class="error-message">${escHtml(error || T('err.generic'))}</div>
           <div class="job-actions">
-            <button class="btn btn-retry" onclick="retryJob('${jobId}', '${escHtml(item.id)}')">إعادة المحاولة</button>
+            <button class="btn btn-retry" onclick="retryJob('${jobId}', '${escHtml(item.id)}')">${T('btn.retry')}</button>
           </div>`;
 
         checkAllDone();
@@ -1525,9 +1737,8 @@ function checkAllDone() {
   if (!finished) return;
 
   const doneCount = all.filter(j => j.card.classList.contains('is-done')).length;
-  document.getElementById('doneTitle').textContent = `اكتمل! 🎉`;
-  document.getElementById('doneSubtitle').textContent =
-    `${doneCount} ${doneCount === 1 ? 'مسار صوتي جاهز' : 'مسارات صوتية جاهزة'}.`;
+  document.getElementById('doneTitle').textContent = T('done.all');
+  document.getElementById('doneSubtitle').textContent = T('done.tracks', doneCount);
 
   // Show Download All if there are multiple completed tracks
   if (doneCount > 1) {
@@ -1571,13 +1782,13 @@ async function retryJob(jobId, itemId) {
       body: JSON.stringify({ items: [item] }),
     });
     const data = await res.json();
-    if (!res.ok || !data.jobs?.length) { showError('فشلت إعادة المحاولة.'); return; }
+    if (!res.ok || !data.jobs?.length) { showError(T('err.retry')); return; }
     const newJobId = data.jobs[0].job_id;
     delete jobMap[jobId];
     jobMap[newJobId] = { item, card };
     startPolling(newJobId);
   } catch (e) {
-    showError('فشلت إعادة المحاولة — خطأ في الشبكة.');
+    showError(T('err.retry.network'));
   }
 }
 
@@ -1637,7 +1848,7 @@ function renderHistory() {
         <div class="history-song-title">${safeTitle}</div>
         <div class="history-meta">${safeArtist ? safeArtist + ' · ' : ''}${safeDate}</div>
       </div>
-      <button class="btn-redownload" onclick="triggerDownload('${safeJobId}','${dlTitle}')">⬇ إعادة التحميل</button>
+      <button class="btn-redownload" onclick="triggerDownload('${safeJobId}','${dlTitle}')">${T('history.download')}</button>
     </div>`;
   }).join('');
 }
