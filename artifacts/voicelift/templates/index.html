@@ -538,6 +538,28 @@
     .job-card.is-error { border-color: rgba(239,68,68,0.4); }
     .job-card.is-active { border-color: rgba(34,197,94,0.2); }
 
+    /* ── Floating Download Ready button ── */
+    .float-dl-bar {
+      position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+      z-index: 999;
+      display: none;
+      animation: slideUp 0.35s ease;
+    }
+    @keyframes slideUp {
+      from { opacity:0; transform: translateX(-50%) translateY(20px); }
+      to   { opacity:1; transform: translateX(-50%) translateY(0); }
+    }
+    .float-dl-bar.visible { display: block; }
+    .float-dl-btn {
+      background: var(--accent); color: #000; font-weight: 700;
+      border: none; border-radius: 50px; padding: 14px 28px;
+      font-size: 1rem; cursor: pointer; box-shadow: 0 4px 24px rgba(34,197,94,0.45);
+      transition: transform 0.15s, box-shadow 0.15s;
+      white-space: nowrap;
+    }
+    .float-dl-btn:hover { transform: scale(1.04); box-shadow: 0 6px 32px rgba(34,197,94,0.6); }
+    .float-dl-btn:disabled { opacity: 0.6; cursor: wait; }
+
     .job-card-top {
       display: flex; align-items: center; gap: 12px; margin-bottom: 12px;
     }
@@ -937,6 +959,11 @@
   <div class="queue-section" id="queueSection">
     <h2>قائمة المعالجة</h2>
     <div class="job-list" id="jobList"></div>
+  </div>
+
+  <!-- Floating download bar — appears as songs complete, no auto-download needed -->
+  <div class="float-dl-bar" id="floatDlBar">
+    <button class="float-dl-btn" id="floatDlBtn" onclick="floatDownloadReady()">⬇ تحميل الجاهزين (0)</button>
   </div>
 
   <!-- All done -->
@@ -1813,7 +1840,7 @@ function startPolling(jobId) {
         incrementLocalStats();
         loadStats();
         sendDoneNotification(rawTitle);
-        triggerDownload(jobId, rawTitle, fileExt);
+        updateFloatBar();
         checkAllDone();
 
       } else if (status === 'cancelled') {
@@ -1870,17 +1897,69 @@ function triggerDownload(jobId, title, ext) {
   }, 1000);
 }
 
+// ─── Floating bar: shows as soon as the first song is ready ──────────────────
+function updateFloatBar() {
+  const all = Object.values(jobMap);
+  const doneCount = all.filter(j => j.card.classList.contains('is-done')).length;
+  const bar  = document.getElementById('floatDlBar');
+  const btn  = document.getElementById('floatDlBtn');
+  const ar   = document.documentElement.lang === 'ar';
+  if (doneCount > 0) {
+    bar.classList.add('visible');
+    btn.textContent = ar
+      ? `⬇ تحميل الجاهزين (${doneCount})`
+      : `⬇ Download Ready (${doneCount})`;
+  } else {
+    bar.classList.remove('visible');
+  }
+}
+
+async function floatDownloadReady() {
+  const btn = document.getElementById('floatDlBtn');
+  const ar  = document.documentElement.lang === 'ar';
+  btn.disabled = true;
+  btn.textContent = ar ? '⏳ جارٍ التحضير…' : '⏳ Preparing…';
+  const doneJobs = Object.entries(jobMap)
+    .filter(([, j]) => j.card.classList.contains('is-done'));
+  if (!doneJobs.length) { btn.disabled = false; updateFloatBar(); return; }
+  try {
+    const jobIds = doneJobs.map(([jid]) => jid);
+    const resp = await fetch('/download-zip', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ job_ids: jobIds }),
+    });
+    if (!resp.ok) throw new Error('Server error');
+    const blob = await resp.blob();
+    const url  = URL.createObjectURL(blob);
+    const a    = document.createElement('a');
+    a.href = url; a.download = 'VoiceLift_Vocals.zip';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+    btn.textContent = ar ? '✅ تم!' : '✅ Done!';
+    setTimeout(() => { btn.disabled = false; updateFloatBar(); }, 2500);
+  } catch (e) {
+    btn.disabled = false; updateFloatBar();
+    alert(T('err.zip'));
+  }
+}
+
 function checkAllDone() {
   const all = Object.values(jobMap);
   if (all.length === 0) return;
   const finished = all.every(j => j.card.classList.contains('is-done') || j.card.classList.contains('is-error'));
+
+  updateFloatBar();
+
   if (!finished) return;
+
+  // Hide floating bar — the done section takes over
+  document.getElementById('floatDlBar').classList.remove('visible');
 
   const doneCount = all.filter(j => j.card.classList.contains('is-done')).length;
   document.getElementById('doneTitle').textContent = T('done.all');
   document.getElementById('doneSubtitle').textContent = T('done.tracks', doneCount);
 
-  // Show Download All if there are multiple completed tracks
   if (doneCount > 1) {
     document.getElementById('downloadAllBtn').style.display = 'inline-block';
   }
@@ -2006,6 +2085,7 @@ function resetApp() {
   document.getElementById('playlistSection').classList.remove('visible', 'fade-in-up');
   document.getElementById('queueSection').classList.remove('visible', 'fade-in-up');
   document.getElementById('doneSection').classList.remove('visible', 'fade-in-up');
+  document.getElementById('floatDlBar').classList.remove('visible');
   updateProcessBtn();
   window.scrollTo({ top: 0, behavior: 'smooth' });
   setTimeout(() => document.getElementById('urlInput').focus(), 600);
