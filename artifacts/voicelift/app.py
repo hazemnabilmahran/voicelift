@@ -388,19 +388,20 @@ def get_waveform(job_id):
     return send_file(wf, mimetype="image/png")
 
 
-# ─── Sequential Worker (one song at a time) ────────────────────────────────────
-MAX_WORKERS    = 1
+# ─── 2 parallel songs (htdemucs uses ~1.5 GB each, safe on 8 GB machines) ─────
+MAX_WORKERS    = 2
 _TOTAL_CPU     = os.cpu_count() or 4
-# Limit Demucs parallel jobs to 1 — MDX is a 4-model ensemble and each
-# parallel job multiplies peak RAM usage; -j 1 prevents OOM on 8 GB machines.
-_NCPU          = 1
+# -j controls RAM-expensive chunk parallelism inside Demucs → keep at 1
+# Torch threads: give each worker half the cores for actual compute speed
+_DEMUCS_J      = 1
+_TORCH_THREADS = max(1, _TOTAL_CPU // MAX_WORKERS)
 
 _DEMUCS_ENV = {
     **os.environ,
-    "OMP_NUM_THREADS":      str(_NCPU),
-    "MKL_NUM_THREADS":      str(_NCPU),
-    "OPENBLAS_NUM_THREADS": str(_NCPU),
-    "NUMEXPR_NUM_THREADS":  str(_NCPU),
+    "OMP_NUM_THREADS":      str(_TORCH_THREADS),
+    "MKL_NUM_THREADS":      str(_TORCH_THREADS),
+    "OPENBLAS_NUM_THREADS": str(_TORCH_THREADS),
+    "NUMEXPR_NUM_THREADS":  str(_TORCH_THREADS),
 }
 
 def queue_worker():
@@ -504,7 +505,7 @@ def process_item(job_id, item):
                 "--two-stems=vocals",
                 "-n", "htdemucs",
                 "--overlap", "0.1",
-                "-j", str(_NCPU),
+                "-j", str(_DEMUCS_J),
                 "-o", str(demucs_out_dir),
                 str(audio_file),
             ],
