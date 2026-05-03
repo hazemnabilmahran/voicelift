@@ -1595,6 +1595,16 @@ async function processSelected() {
   if (!selected.length) return;
   document.getElementById('processBtn').disabled = true;
 
+  // Fetch real server-side average once at queue start
+  window._serverAvgSecs = 0;
+  try {
+    const sr = await fetch('/stats');
+    if (sr.ok) {
+      const sd = await sr.json();
+      if (sd.avg_time_seconds > 0) window._serverAvgSecs = sd.avg_time_seconds;
+    }
+  } catch (_) {}
+
   const jobList = document.getElementById('jobList');
   jobList.innerHTML = '';
   jobMap = {};
@@ -1693,23 +1703,43 @@ function startPolling(jobId) {
 
       if (status === 'queued') {
         iconEl.textContent = '⏳';
-        // ETA: count only jobs that appear BEFORE this card in DOM order
-        const allCards = [...document.querySelectorAll('#job-list .job-card')];
+        // ETA: count only pending jobs BEFORE this card in DOM order
+        const allCards = [...document.querySelectorAll('#jobList .job-card')];
         const myIndex = allCards.indexOf(card);
-        const jobList = Object.values(jobMap);
-        const myPos = jobList.filter(j => {
+        const allJobs = Object.values(jobMap);
+
+        // Find how many pending/active songs are ahead of this card
+        const pendingBefore = allJobs.filter(j => {
           if (j.card === card) return false;
           if (j.card.classList.contains('is-done') || j.card.classList.contains('is-error')) return false;
-          const theirIndex = allCards.indexOf(j.card);
-          return theirIndex < myIndex;
+          return allCards.indexOf(j.card) < myIndex;
         }).length;
+
         const s = getLocalStats();
-        const avgSecs = s.avgSongTime || 65;
-        const etaMins = Math.max(1, Math.round((myPos * avgSecs) / 60));
+        const avgSecs = (window._serverAvgSecs > 0 ? window._serverAvgSecs : null)
+                     || s.avgSongTime
+                     || 65;
+
+        // Factor in elapsed time of the currently active song
+        let activeElapsed = 0;
+        for (const j of allJobs) {
+          if (j.card !== card && j.card.classList.contains('is-active') && j.card._startTime) {
+            activeElapsed = (Date.now() - j.card._startTime) / 1000;
+            break;
+          }
+        }
+        const activeRemaining = Math.max(0, avgSecs - activeElapsed);
+        const hasActive = activeElapsed > 0;
+        const waitSecs = pendingBefore === 0 ? 0
+          : hasActive
+            ? Math.max(5, activeRemaining + Math.max(0, pendingBefore - 1) * avgSecs)
+            : pendingBefore * avgSecs;
+
+        const etaMins = Math.round(waitSecs / 60);
         const etaDisplay = etaMins >= 60
           ? `~${(etaMins / 60).toFixed(1)} ${T('eta.hr')}`
-          : `~${etaMins} ${T('eta.min')}`;
-        const etaText = myPos > 0 ? ` — ${etaDisplay}` : '';
+          : etaMins > 0 ? `~${etaMins} ${T('eta.min')}` : `< 1 ${T('eta.min')}`;
+        const etaText = pendingBefore > 0 ? ` — ${etaDisplay}` : '';
         statusText.textContent = `${T('status.queued')}${etaText}`;
         card.classList.remove('is-active');
         scheduleNext('queued');
