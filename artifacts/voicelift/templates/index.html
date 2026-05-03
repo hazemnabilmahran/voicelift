@@ -813,8 +813,8 @@
       <div class="stat-label">⏱ وقت تم توفيره</div>
     </div>
     <div class="stat-item observe-animate" style="transition-delay:0.3s">
-      <div class="stat-value" id="statStreak">0</div>
-      <div class="stat-label">🔥 أيام متتالية</div>
+      <div class="stat-value" id="statExtracted">—</div>
+      <div class="stat-label">🎧 صوت تم استخراجه</div>
     </div>
     <div class="stat-item observe-animate" style="transition-delay:0.4s">
       <div class="stat-value" id="statAvg">—</div>
@@ -1046,19 +1046,10 @@ function saveLocalStats(s) {
 }
 function incrementLocalStats() {
   const today = new Date().toISOString().slice(0, 10);
-  const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
   const s = getLocalStats();
   s.total = (s.total || 0) + 1;
   s.todayDate = s.todayDate === today ? s.todayDate : today;
   s.today = s.todayDate === today ? (s.today || 0) + 1 : 1;
-  if (!s.lastActiveDate || s.lastActiveDate === today) {
-    s.streak = s.lastActiveDate === today ? (s.streak || 1) : 1;
-  } else if (s.lastActiveDate === yesterday) {
-    s.streak = (s.streak || 1) + 1;
-  } else {
-    s.streak = 1;
-  }
-  s.lastActiveDate = today;
   saveLocalStats(s);
 }
 function loadStats() {
@@ -1095,8 +1086,19 @@ function loadStats() {
     setTimeout(() => popEl(savedEl), 1450);
   }
 
-  const streakEl = document.getElementById('statStreak');
-  if (streakEl) { countUp(streakEl, streak, ''); setTimeout(() => popEl(streakEl), 1550); }
+  const extractedEl = document.getElementById('statExtracted');
+  if (extractedEl) {
+    const extractedSecs = total * (avgSecs > 0 ? avgSecs : 210);
+    const extractedMins = Math.round(extractedSecs / 60);
+    if (total === 0) {
+      extractedEl.textContent = '—';
+    } else if (extractedMins >= 60) {
+      extractedEl.textContent = (extractedMins / 60).toFixed(1) + ' hr';
+    } else {
+      countUp(extractedEl, extractedMins, ' min');
+    }
+    setTimeout(() => popEl(extractedEl), 1550);
+  }
 
   const avgEl = document.getElementById('statAvg');
   if (avgEl) {
@@ -1306,8 +1308,8 @@ function applyLang(lang) {
   }
   document.querySelectorAll('.stat-label').forEach((el, i) => {
     const labels = ar
-      ? ['🎵 أغاني مُعالَجة', '📅 أغاني اليوم', '⏱ وقت تم توفيره', '🔥 أيام متتالية', '⚡ متوسط وقت الأغنية']
-      : ['🎵 Songs Processed', "📅 Today's Songs", '⏱ Time Saved', '🔥 Day Streak', '⚡ Avg Song Time'];
+      ? ['🎵 أغاني مُعالَجة', '📅 أغاني اليوم', '⏱ وقت تم توفيره', '🎧 صوت تم استخراجه', '⚡ متوسط وقت الأغنية']
+      : ['🎵 Songs Processed', "📅 Today's Songs", '⏱ Time Saved', '🎧 Audio Extracted', '⚡ Avg Song Time'];
     if (labels[i] !== undefined) el.textContent = labels[i];
   });
   if (sections[1]) {
