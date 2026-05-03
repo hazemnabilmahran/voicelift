@@ -1,6 +1,8 @@
 import os
 import uuid
 import json
+import io
+import zipfile
 import threading
 import concurrent.futures
 import time
@@ -284,6 +286,44 @@ def download_file(job_id):
     dl_name = f"{sanitize_filename(job.get('title', 'vocals'))}{ext}"
 
     return send_file(output_file, mimetype=mimetype, as_attachment=True, download_name=dl_name)
+
+
+@app.route("/download-zip", methods=["POST"])
+def download_zip():
+    """Pack all requested done jobs into a single ZIP and stream it back."""
+    job_ids = (request.json or {}).get("job_ids", [])
+
+    buf = io.BytesIO()
+    seen_names = {}   # handle duplicate titles gracefully
+
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_STORED) as zf:
+        with jobs_lock:
+            snapshot = [(jid, jobs.get(jid)) for jid in job_ids]
+
+        for jid, job in snapshot:
+            if not job or not job.get("output_file"):
+                continue
+            out_path = Path(job["output_file"])
+            if not out_path.exists():
+                continue
+            ext = job.get("file_ext", ".mp3")
+            base = sanitize_filename(job.get("title", "vocals"))
+            name = f"{base}{ext}"
+            # Deduplicate names within the same ZIP
+            if name in seen_names:
+                seen_names[name] += 1
+                name = f"{base} ({seen_names[name]}){ext}"
+            else:
+                seen_names[name] = 0
+            zf.write(str(out_path), name)
+
+    buf.seek(0)
+    return send_file(
+        buf,
+        mimetype="application/zip",
+        as_attachment=True,
+        download_name="VoiceLift_Vocals.zip",
+    )
 
 
 @app.route("/upload", methods=["POST"])

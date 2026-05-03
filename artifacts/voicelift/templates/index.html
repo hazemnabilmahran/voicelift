@@ -848,7 +848,7 @@
     <p id="doneSubtitle"></p>
     <button class="btn btn-primary" onclick="resetApp()">Process Another</button>
     <br>
-    <button class="btn-download-all" id="downloadAllBtn" onclick="downloadAll()" style="display:none">⬇ Download All</button>
+    <button class="btn-download-all" id="downloadAllBtn" onclick="downloadAllZip()" style="display:none">⬇ Download All as ZIP</button>
   </div>
 
 </div><!-- #app -->
@@ -1168,18 +1168,40 @@ function startConfirmedProcess() {
   processSelected();
 }
 
-// ─── Download All (queued, 1.5 s between each) ────────────────
-function downloadAll() {
+// ─── Download All as ZIP (single request, one file) ──────────
+async function downloadAllZip() {
   const doneJobs = Object.entries(jobMap)
     .filter(([, j]) => j.card.classList.contains('is-done'));
-  let i = 0;
-  function next() {
-    if (i >= doneJobs.length) return;
-    const [jobId, { item }] = doneJobs[i++];
-    triggerDownload(jobId, item.title || 'vocals', item.quality === 'wav' ? '.wav' : '.mp3');
-    setTimeout(next, 1500);
+  if (!doneJobs.length) return;
+
+  const btn = document.getElementById('downloadAllBtn');
+  btn.disabled = true;
+  btn.textContent = '⏳ Preparing ZIP…';
+
+  try {
+    const jobIds = doneJobs.map(([jobId]) => jobId);
+    const resp = await fetch('/download-zip', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ job_ids: jobIds }),
+    });
+    if (!resp.ok) throw new Error('Server error');
+    const blob = await resp.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'VoiceLift_Vocals.zip';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+    btn.textContent = '✅ Downloaded!';
+    setTimeout(() => { btn.textContent = '⬇ Download All as ZIP'; btn.disabled = false; }, 3000);
+  } catch (e) {
+    btn.textContent = '⬇ Download All as ZIP';
+    btn.disabled = false;
+    alert('ZIP download failed. Try downloading songs individually.');
   }
-  next();
 }
 
 // ─── Section 3: Queue ─────────────────────────────────────────
