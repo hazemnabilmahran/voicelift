@@ -438,6 +438,11 @@ def _shm_dir(job_id):
 
 
 def process_item(job_id, item):
+    # Bail out immediately if cancelled while queued
+    with jobs_lock:
+        if jobs.get(job_id, {}).get("status") == "cancelled":
+            return
+
     job_input_dir = INPUT_DIR / job_id
     job_output_dir = OUTPUT_DIR / job_id
     demucs_out_dir = _shm_dir(job_id)   # RAM disk when space allows
@@ -477,13 +482,13 @@ def process_item(job_id, item):
             else:
                 audio_file = download_youtube(job_id, url, job_input_dir)
 
-        if not audio_file or not Path(audio_file).exists():
-            raise Exception("Download failed — audio file not found")
-
-        # Check if cancelled during download
+        # Check if cancelled during/after download (download_youtube returns None on cancel)
         with jobs_lock:
             if jobs.get(job_id, {}).get("status") == "cancelled":
                 return
+
+        if not audio_file or not Path(audio_file).exists():
+            raise Exception("Download failed — audio file not found")
 
         # ── Pre-convert to WAV if needed (soundfile backend requires WAV/FLAC/OGG) ─
         if not audio_file.lower().endswith(".wav"):
@@ -828,18 +833,47 @@ def _prefetch_next(current_job_id):
 
 
 def download_youtube(job_id, url, output_dir):
+    """Download audio via yt-dlp CLI subprocess so cancel can kill it."""
     output_template = str(output_dir / "%(title)s.%(ext)s")
-    ydl_opts = {
-        "format": "bestaudio/best",
-        "outtmpl": output_template,
-        "quiet": True,
-        "postprocessors": [{
-            "key": "FFmpegExtractAudio",
-            "preferredcodec": "wav",
-        }],
-    }
-    with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-        ydl.download([url])
+    cmd = [
+        "yt-dlp",
+        "--format", "bestaudio/best",
+        "--output", output_template,
+        "--quiet",
+        "--no-warnings",
+        "--extract-audio",
+        "--audio-format", "wav",
+        url,
+    ]
+    proc = subprocess.Popen(
+        cmd,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+    # Register so /cancel can kill this process immediately
+    with job_processes_lock:
+        job_processes[job_id] = proc
+
+    stderr_out = ""
+    try:
+        _, stderr_out = proc.communicate(timeout=600)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+        proc.communicate()
+        raise Exception("YouTube download timed out (10 min)")
+    finally:
+        with job_processes_lock:
+            job_processes.pop(job_id, None)
+
+    # Return None silently if cancelled (process was killed)
+    with jobs_lock:
+        if jobs.get(job_id, {}).get("status") == "cancelled":
+            return None
+
+    if proc.returncode != 0:
+        raise Exception(f"yt-dlp failed (exit {proc.returncode}): {(stderr_out or '')[-300:]}")
+
     for f in output_dir.iterdir():
         if f.suffix.lower() in (".wav", ".mp3", ".webm", ".m4a", ".opus", ".ogg"):
             return str(f)

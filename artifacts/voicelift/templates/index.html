@@ -1915,6 +1915,7 @@ function startPolling(jobId) {
         const safeTitle = rawTitle.replace(/&/g,'&amp;').replace(/"/g,'&quot;');
         const fileExt = item.quality === 'wav' ? '.wav' : '.mp3';
         const audioMime = item.quality === 'wav' ? 'audio/wav' : 'audio/mpeg';
+        const dlFilename = (rawTitle || 'vocals').replace(/[\/\\:*?"<>|]/g, '_') + fileExt;
         progressArea.innerHTML = `
           <div class="progress-label" style="color:var(--accent);margin-bottom:8px">${T('vocals.ready')}</div>
           <img class="waveform-preview" id="wv-${jobId}" alt="Waveform">
@@ -1922,8 +1923,7 @@ function startPolling(jobId) {
             <source src="/download/${jobId}?preview=1" type="${audioMime}">
           </audio>
           <div class="job-actions">
-            <a class="btn btn-download"
-               href="/download/${jobId}">${T('btn.download')}</a>
+            <button class="btn btn-download" onclick="downloadSong('${jobId}', ${JSON.stringify(dlFilename)})">${T('btn.download')}</button>
           </div>`;
 
         const wvImg = document.getElementById('wv-' + jobId);
@@ -1988,6 +1988,27 @@ function triggerDownload(jobId, title, ext) {
   document.body.appendChild(a);
   a.click();
   setTimeout(() => document.body.removeChild(a), 200);
+}
+
+// ─── Manual download button with error feedback ───────────────────────────────
+async function downloadSong(jobId, filename) {
+  const url = '/download/' + jobId + '?t=' + Date.now();
+  try {
+    const head = await fetch(url, { method: 'HEAD' });
+    if (!head.ok) {
+      const ar = document.documentElement.lang === 'ar';
+      showError(ar
+        ? 'الملف غير متوفر — ربما انتهت صلاحيته. حاول مرة أخرى من البداية.'
+        : 'File not available — it may have expired. Please re-process the song.');
+      return;
+    }
+  } catch (_) { /* network hiccup — try downloading anyway */ }
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename || 'vocals.mp3';
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => document.body.removeChild(a), 300);
 }
 
 // ─── ZIP download with error handling ────────────────────────
