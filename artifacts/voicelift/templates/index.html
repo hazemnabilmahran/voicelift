@@ -1693,14 +1693,16 @@ function startPolling(jobId) {
 
       if (status === 'queued') {
         iconEl.textContent = '⏳';
-        // ETA: count active/queued jobs ahead to estimate wait
+        // ETA: count only jobs that appear BEFORE this card in DOM order
+        const allCards = [...document.querySelectorAll('#job-list .job-card')];
+        const myIndex = allCards.indexOf(card);
         const jobList = Object.values(jobMap);
-        const myPos = jobList.filter(j =>
-          j.card !== card &&
-          !j.card.classList.contains('is-done') &&
-          !j.card.classList.contains('is-error') &&
-          (j.card.classList.contains('is-active') || !j.card.classList.contains('is-done'))
-        ).length;
+        const myPos = jobList.filter(j => {
+          if (j.card === card) return false;
+          if (j.card.classList.contains('is-done') || j.card.classList.contains('is-error')) return false;
+          const theirIndex = allCards.indexOf(j.card);
+          return theirIndex < myIndex;
+        }).length;
         const s = getLocalStats();
         const avgSecs = s.avgSongTime || 65;
         const etaMins = Math.max(1, Math.round((myPos * avgSecs) / 60));
