@@ -26,8 +26,16 @@ INPUT_DIR = BASE_DIR / "input"
 OUTPUT_DIR = BASE_DIR / "output"
 STATS_FILE = BASE_DIR / "stats.json"
 
+BATCH_DIR = BASE_DIR / "batches"
+BATCH_SIZE = 50
+
 jobs = {}
 jobs_lock = threading.Lock()
+
+# Auto-batch state
+_batch_pending = []      # list of (job_id, output_path, title, file_ext)
+_batch_counter = 0       # how many batches saved so far
+_batch_lock = threading.Lock()
 
 # Track running subprocess per job for cancel support
 job_processes = {}
@@ -634,9 +642,12 @@ def process_item(job_id, item):
                    waveform_file=str(waveform_path) if waveform_path else None,
                    file_ext=file_ext)
 
-        # Cleanup runs 300 s after job completes — enough time for audio preview
+        # Register in auto-batch — must happen BEFORE deferred cleanup deletes the file
+        _register_batch_song(job_id, str(output_path), title, file_ext)
+
+        # Cleanup runs 3600 s after job completes (extended so batch ZIP has time)
         def _deferred_cleanup(jid, out_dir):
-            time.sleep(300)
+            time.sleep(3600)
             shutil.rmtree(str(out_dir), ignore_errors=True)
             with jobs_lock:
                 jobs.pop(jid, None)
@@ -651,6 +662,85 @@ def process_item(job_id, item):
         update_job(job_id, status="error", progress=0, error=str(e))
         shutil.rmtree(str(job_input_dir), ignore_errors=True)
         shutil.rmtree(str(job_output_dir), ignore_errors=True)
+
+def _register_batch_song(job_id, output_path, title, file_ext):
+    """Add a completed song to the pending batch. Flush to disk when BATCH_SIZE reached."""
+    global _batch_counter
+    with _batch_lock:
+        _batch_pending.append((job_id, output_path, title, file_ext))
+        if len(_batch_pending) >= BATCH_SIZE:
+            _flush_batch()
+
+
+def _flush_batch(force=False):
+    """Write current pending songs to a ZIP on disk. Must be called with _batch_lock held."""
+    global _batch_counter, _batch_pending
+    if not _batch_pending:
+        return None
+    _batch_counter += 1
+    n = _batch_counter
+    count = len(_batch_pending)
+    zip_name = f"batch_{n:03d}_{count}songs.zip"
+    zip_path = BATCH_DIR / zip_name
+
+    seen_names = {}
+    try:
+        with zipfile.ZipFile(str(zip_path), "w", zipfile.ZIP_STORED) as zf:
+            for (jid, out_path, t, ext) in _batch_pending:
+                p = Path(out_path)
+                if not p.exists():
+                    continue
+                base = sanitize_filename(t or "vocals")
+                name = f"{base}{ext}"
+                if name in seen_names:
+                    seen_names[name] += 1
+                    name = f"{base} ({seen_names[name]}){ext}"
+                else:
+                    seen_names[name] = 0
+                zf.write(str(p), name)
+        _batch_pending = []
+        return zip_name
+    except Exception:
+        return None
+
+
+@app.route("/batches", methods=["GET"])
+def list_batches():
+    """Return list of saved batch ZIPs ordered newest-first."""
+    try:
+        files = sorted(BATCH_DIR.iterdir(), key=lambda p: p.stat().st_mtime)
+        result = []
+        for p in files:
+            if p.suffix == ".zip":
+                result.append({
+                    "filename": p.name,
+                    "size_mb": round(p.stat().st_size / 1_048_576, 1),
+                    "created_at": int(p.stat().st_mtime),
+                })
+        return jsonify({"batches": result})
+    except Exception:
+        return jsonify({"batches": []})
+
+
+@app.route("/batch/<filename>", methods=["GET"])
+def download_batch(filename):
+    """Serve a saved batch ZIP."""
+    safe = re.sub(r"[^A-Za-z0-9_.\\-]", "", filename)
+    p = BATCH_DIR / safe
+    if not p.exists() or p.suffix != ".zip":
+        return "Not found", 404
+    return send_file(str(p), mimetype="application/zip", as_attachment=True, download_name=safe)
+
+
+@app.route("/flush-batch", methods=["POST"])
+def flush_batch_now():
+    """Manually flush whatever songs are pending into a batch ZIP."""
+    with _batch_lock:
+        name = _flush_batch()
+    if name:
+        return jsonify({"ok": True, "filename": name})
+    return jsonify({"ok": False, "message": "No pending songs"})
+
 
 def _fetch_cover(thumbnail_url):
     """Fetch cover art bytes + MIME type. Returns (data, mime) or (None, None)."""
@@ -804,6 +894,7 @@ def cleanup_old_jobs():
 if __name__ == "__main__":
     INPUT_DIR.mkdir(parents=True, exist_ok=True)
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+    BATCH_DIR.mkdir(parents=True, exist_ok=True)
 
     for _ in range(MAX_WORKERS):
         threading.Thread(target=queue_worker, daemon=True).start()

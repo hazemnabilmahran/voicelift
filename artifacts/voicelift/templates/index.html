@@ -560,6 +560,38 @@
     .float-dl-btn:hover { transform: scale(1.04); box-shadow: 0 6px 32px rgba(34,197,94,0.6); }
     .float-dl-btn:disabled { opacity: 0.6; cursor: wait; }
 
+    /* ── Batch panel ─────────────────────────────────────────── */
+    .batch-panel {
+      margin: 20px auto; max-width: 880px;
+      background: rgba(34,197,94,0.06); border: 1px solid rgba(34,197,94,0.2);
+      border-radius: 16px; padding: 20px 24px;
+    }
+    .batch-panel-title {
+      font-weight: 700; font-size: 1rem; color: var(--accent); margin-bottom: 14px;
+    }
+    .batch-item {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 10px 0; border-bottom: 1px solid rgba(255,255,255,0.06);
+      gap: 12px;
+    }
+    .batch-item:last-child { border-bottom: none; }
+    .batch-item-name { font-size: 0.9rem; color: var(--text-secondary); flex: 1; }
+    .batch-item-size { font-size: 0.8rem; color: var(--text-secondary); margin-left: 8px; }
+    .batch-item-dl {
+      background: var(--accent); color: #000; font-weight: 700;
+      border-radius: 8px; padding: 6px 14px; font-size: 0.85rem;
+      text-decoration: none; white-space: nowrap;
+      transition: background 0.15s;
+    }
+    .batch-item-dl:hover { background: #16a34a; color: #fff; }
+    .btn-batch-flush {
+      margin-top: 14px; background: transparent;
+      border: 1px solid rgba(34,197,94,0.4); color: var(--accent);
+      border-radius: 8px; padding: 7px 16px; font-size: 0.85rem;
+      cursor: pointer; transition: background 0.15s;
+    }
+    .btn-batch-flush:hover { background: rgba(34,197,94,0.1); }
+
     .job-card-top {
       display: flex; align-items: center; gap: 12px; margin-bottom: 12px;
     }
@@ -964,6 +996,13 @@
   <!-- Floating download bar — appears as songs complete, no auto-download needed -->
   <div class="float-dl-bar" id="floatDlBar">
     <a class="float-dl-btn" id="floatDlBtn" href="#">⬇ تحميل الجاهزين (0)</a>
+  </div>
+
+  <!-- Saved batches panel (always visible when batches exist) -->
+  <div class="batch-panel" id="batchPanel" style="display:none">
+    <div class="batch-panel-title">📦 ملفات جاهزة للتحميل</div>
+    <div id="batchList"></div>
+    <button class="btn btn-batch-flush" id="flushBatchBtn" onclick="flushBatchNow()" title="احفظ الأغاني الجاهزة الآن بدون انتظار الـ 50">💾 احفظ الجاهزين الآن</button>
   </div>
 
   <!-- All done -->
@@ -1611,6 +1650,7 @@ async function processSelected() {
 
   document.getElementById('queueSection').classList.add('visible', 'fade-in-up');
   document.getElementById('queueSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  startBatchPolling();
 
   try {
     const quality = document.querySelector('input[name="quality"]:checked')?.value || '320k';
@@ -2022,6 +2062,69 @@ function resetApp() {
   window.scrollTo({ top: 0, behavior: 'smooth' });
   setTimeout(() => document.getElementById('urlInput').focus(), 600);
 }
+
+// ─── Auto-batch polling ───────────────────────────────────────
+let _knownBatches = new Set();
+let _batchPollTimer = null;
+
+function startBatchPolling() {
+  if (_batchPollTimer) return;
+  _batchPollTimer = setInterval(pollBatches, 30000);
+  pollBatches(); // immediate first check
+}
+
+function stopBatchPolling() {
+  if (_batchPollTimer) { clearInterval(_batchPollTimer); _batchPollTimer = null; }
+}
+
+async function pollBatches() {
+  try {
+    const r = await fetch('/batches');
+    if (!r.ok) return;
+    const data = await r.json();
+    const batches = data.batches || [];
+    if (!batches.length) return;
+
+    const panel = document.getElementById('batchPanel');
+    const list  = document.getElementById('batchList');
+    panel.style.display = 'block';
+
+    for (const b of batches) {
+      if (_knownBatches.has(b.filename)) continue;
+      _knownBatches.add(b.filename);
+
+      const label = b.filename.replace('.zip', '').replace(/_/g, ' ');
+      const div = document.createElement('div');
+      div.className = 'batch-item';
+      div.innerHTML = `
+        <span class="batch-item-name">📦 ${label}</span>
+        <span class="batch-item-size">${b.size_mb} MB</span>
+        <a class="batch-item-dl" href="/batch/${encodeURIComponent(b.filename)}">⬇ تحميل</a>`;
+      list.insertBefore(div, list.firstChild);
+    }
+  } catch (_) {}
+}
+
+async function flushBatchNow() {
+  const btn = document.getElementById('flushBatchBtn');
+  btn.disabled = true;
+  btn.textContent = '⏳ جاري الحفظ...';
+  try {
+    const r = await fetch('/flush-batch', { method: 'POST' });
+    const d = await r.json();
+    if (d.ok) {
+      btn.textContent = '✅ تم الحفظ!';
+      await pollBatches();
+    } else {
+      btn.textContent = '⚠️ لا يوجد أغاني جاهزة بعد';
+    }
+  } catch (_) {
+    btn.textContent = '❌ خطأ';
+  }
+  setTimeout(() => { btn.textContent = '💾 احفظ الجاهزين الآن'; btn.disabled = false; }, 3000);
+}
+
+// startBatchPolling() is called inside processSelected when the queue starts
 </script>
 </body>
 </html>
