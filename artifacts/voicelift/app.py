@@ -489,8 +489,11 @@ def process_item(job_id, item):
 
         update_job(job_id, status="processing", progress=35)
 
-        # ── Kick off prefetch of next queued job ───────────────
-        threading.Thread(target=_prefetch_next, args=(job_id,), daemon=True).start()
+        # ── Kick off prefetch only when running sequentially ───
+        # With 2+ workers each worker downloads its own song, so prefetch
+        # would make the 2nd song's download invisible in the UI.
+        if MAX_WORKERS == 1:
+            threading.Thread(target=_prefetch_next, args=(job_id,), daemon=True).start()
 
         # ── Stage 2: Separate (Demucs) ─────────────────────────
         # Stream stderr so it is never buffered in Python RAM
