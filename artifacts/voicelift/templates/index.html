@@ -1030,10 +1030,10 @@
 
     <!-- Batch select row -->
     <div class="batch-select-row">
-      <label id="batchSelectLabel">اختر التالي:</label>
+      <label id="batchSelectLabel">Select next:</label>
       <input type="number" class="batch-n-input" id="batchNInput" value="50" min="1" max="500">
-      <button class="btn btn-ghost" onclick="selectNextBatch()" id="batchSelectBtn">⚡ تحديد الدفعة التالية</button>
-      <button class="btn btn-ghost" onclick="resetBatchCursor()" id="batchResetBtn" title="ابدأ من الأول">↺</button>
+      <button class="btn btn-ghost" onclick="selectNextBatch()" id="batchSelectBtn">⚡ Select Next Batch</button>
+      <button class="btn btn-ghost" onclick="resetBatchCursor()" id="batchResetBtn" title="Start from beginning">↺</button>
       <span class="batch-info hidden" id="batchInfo"></span>
     </div>
 
@@ -1478,6 +1478,15 @@ function applyLang(lang) {
   const ghosts = document.querySelectorAll('.btn-ghost');
   if (ghosts[0]) ghosts[0].textContent = ar ? 'تحديد الكل' : 'Select All';
   if (ghosts[1]) ghosts[1].textContent = ar ? 'إلغاء التحديد' : 'Deselect All';
+
+  // Batch select row
+  const bsl = document.getElementById('batchSelectLabel');
+  if (bsl) bsl.textContent = ar ? 'اختر التالي:' : 'Select next:';
+  const bsb = document.getElementById('batchSelectBtn');
+  if (bsb) bsb.textContent = ar ? '⚡ تحديد الدفعة التالية' : '⚡ Select Next Batch';
+  const brb = document.getElementById('batchResetBtn');
+  if (brb) brb.title = ar ? 'ابدأ من الأول' : 'Start from beginning';
+
   const qRow = document.querySelector('.quality-row span');
   if (qRow) qRow.textContent = ar ? 'جودة الإخراج:' : 'Output quality:';
 
