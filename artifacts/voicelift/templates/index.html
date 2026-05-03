@@ -533,6 +533,26 @@
     .song-checkbox svg { width: 11px; height: 11px; fill: #000; display: none; }
     .song-card.selected .song-checkbox svg { display: block; }
 
+    .batch-select-row {
+      display: flex; align-items: center; gap: 10px;
+      padding: 10px 0; border-top: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+    .batch-select-row label { font-size: 13px; color: var(--muted); white-space: nowrap; }
+    .batch-n-input {
+      width: 68px;
+      background: var(--surface2); border: 1px solid var(--border);
+      border-radius: 8px; color: var(--text); font-size: 14px; font-weight: 600;
+      padding: 6px 10px; text-align: center; outline: none;
+    }
+    .batch-n-input:focus { border-color: var(--accent); }
+    .batch-info {
+      font-size: 12px; color: var(--accent); font-weight: 500;
+      background: var(--accent-dim); border-radius: 6px;
+      padding: 4px 10px; white-space: nowrap;
+    }
+    .batch-info.hidden { display: none; }
+
     .process-bar {
       display: flex; align-items: center; justify-content: space-between;
       padding: 14px 0 0; border-top: 1px solid var(--border); gap: 12px;
@@ -1007,6 +1027,16 @@
       </div>
     </div>
     <div class="song-list" id="songList"></div>
+
+    <!-- Batch select row -->
+    <div class="batch-select-row">
+      <label id="batchSelectLabel">اختر التالي:</label>
+      <input type="number" class="batch-n-input" id="batchNInput" value="50" min="1" max="500">
+      <button class="btn btn-ghost" onclick="selectNextBatch()" id="batchSelectBtn">⚡ تحديد الدفعة التالية</button>
+      <button class="btn btn-ghost" onclick="resetBatchCursor()" id="batchResetBtn" title="ابدأ من الأول">↺</button>
+      <span class="batch-info hidden" id="batchInfo"></span>
+    </div>
+
     <div class="quality-row">
       <span>جودة الإخراج:</span>
       <label><input type="radio" name="quality" value="128k"> 128k MP3</label>
@@ -1551,6 +1581,8 @@ async function loadUrl() {
 
     resolvedItems = data.items || [];
     selectedIds = new Set(resolvedItems.map(i => i.id));
+    batchCursor = 0;
+    document.getElementById('batchInfo').classList.add('hidden');
 
     document.getElementById('playlistName').textContent =
       data.playlist_name || (data.type === 'single' ? resolvedItems[0]?.title : T('playlist'));
@@ -1670,6 +1702,56 @@ function deselectAll() {
   selectedIds.clear();
   document.querySelectorAll('.song-card').forEach(c => c.classList.remove('selected'));
   updateProcessBtn();
+}
+
+// ─── Batch Select ─────────────────────────────────────────────
+let batchCursor = 0;
+
+function selectNextBatch() {
+  const n = Math.max(1, parseInt(document.getElementById('batchNInput').value) || 50);
+  const total = resolvedItems.length;
+  if (batchCursor >= total) {
+    batchCursor = 0; // wrap around
+  }
+  const from = batchCursor;
+  const to = Math.min(batchCursor + n, total);
+
+  // Deselect all first, then select the batch range
+  selectedIds.clear();
+  document.querySelectorAll('.song-card').forEach(c => c.classList.remove('selected'));
+  for (let i = from; i < to; i++) {
+    selectedIds.add(resolvedItems[i].id);
+  }
+  document.querySelectorAll('.song-card').forEach((c, i) => {
+    if (i >= from && i < to) c.classList.add('selected');
+  });
+
+  batchCursor = to;
+  updateProcessBtn();
+  updateBatchInfo(from + 1, to, total, n);
+
+  // Scroll to first selected card
+  const cards = document.querySelectorAll('.song-card');
+  if (cards[from]) cards[from].scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+function resetBatchCursor() {
+  batchCursor = 0;
+  updateBatchInfo(0, 0, resolvedItems.length, 0);
+  document.getElementById('batchInfo').classList.add('hidden');
+}
+
+function updateBatchInfo(from, to, total, n) {
+  const info = document.getElementById('batchInfo');
+  if (total === 0 || to === 0) { info.classList.add('hidden'); return; }
+  const batchNum = Math.ceil(to / n);
+  const totalBatches = Math.ceil(total / n);
+  const remaining = total - batchCursor;
+  const ar = currentLang === 'ar';
+  info.textContent = ar
+    ? `الدفعة ${batchNum} من ${totalBatches} — (${from}–${to}) — متبقي ${remaining}`
+    : `Batch ${batchNum}/${totalBatches} — (${from}–${to}) — ${remaining} left`;
+  info.classList.remove('hidden');
 }
 
 // ─── Confirm Modal ────────────────────────────────────────────
