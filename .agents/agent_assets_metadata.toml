@@ -6,3 +6,9 @@ id = "SpMbzJb2LrCv59W-WYIAQ"
 uri = "file://VoiceLift_Colab.zip"
 type = "unspecified"
 title = "VoiceLift — Free GPU Notebook (Google Colab)"
+
+[[outputs]]
+id = "UEFX8ZWA8cSK1UOMziflo"
+uri = "file://VoiceLift_Local.zip"
+type = "unspecified"
+title = "VoiceLift Local — Windows و Mac"
