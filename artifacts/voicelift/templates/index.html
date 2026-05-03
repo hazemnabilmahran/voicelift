@@ -963,7 +963,7 @@
 
   <!-- Floating download bar — appears as songs complete, no auto-download needed -->
   <div class="float-dl-bar" id="floatDlBar">
-    <button class="float-dl-btn" id="floatDlBtn" onclick="floatDownloadReady()">⬇ تحميل الجاهزين (0)</button>
+    <a class="float-dl-btn" id="floatDlBtn" href="#">⬇ تحميل الجاهزين (0)</a>
   </div>
 
   <!-- All done -->
@@ -975,7 +975,7 @@
     <p id="doneSubtitle"></p>
     <button class="btn btn-primary" onclick="resetApp()">معالجة أخرى</button>
     <br>
-    <button class="btn-download-all" id="downloadAllBtn" onclick="downloadAllZip()" style="display:none">⬇ تحميل الكل ZIP</button>
+    <a class="btn-download-all" id="downloadAllBtn" href="#" style="display:none">⬇ تحميل الكل ZIP</a>
   </div>
 
 </div><!-- #app -->
@@ -1384,7 +1384,7 @@ function applyLang(lang) {
   const doneBtn = document.querySelector('.done-section .btn-primary');
   if (doneBtn) doneBtn.textContent = ar ? 'معالجة أخرى' : 'Process Another';
   const dlAll = document.getElementById('downloadAllBtn');
-  if (dlAll && !dlAll.disabled) dlAll.textContent = T('zip.btn');
+  if (dlAll) dlAll.textContent = T('zip.btn');
   const histTitle = document.querySelector('.history-title');
   if (histTitle) histTitle.textContent = ar ? '⏱ سجل التحميل' : '⏱ Download History';
   const clearBtn = document.querySelector('.btn-clear-history');
@@ -1580,23 +1580,7 @@ function startConfirmedProcess() {
   processSelected();
 }
 
-// ─── Download All as ZIP (single request, one file) ──────────
-function downloadAllZip() {
-  const doneJobs = Object.entries(jobMap)
-    .filter(([, j]) => j.card.classList.contains('is-done'));
-  if (!doneJobs.length) return;
-
-  const btn = document.getElementById('downloadAllBtn');
-  btn.disabled = true;
-  btn.textContent = T('zip.preparing');
-
-  const ids = doneJobs.map(([jobId]) => jobId).join(',');
-  const url = '/download-zip?jobs=' + encodeURIComponent(ids);
-  window.open(url, '_blank');
-
-  btn.textContent = T('zip.done');
-  setTimeout(() => { btn.textContent = T('zip.btn'); btn.disabled = false; }, 3000);
-}
+// ─── Download All as ZIP — now handled via plain <a href> in checkAllDone ──────
 
 // ─── Section 3: Queue ─────────────────────────────────────────
 async function processSelected() {
@@ -1804,11 +1788,8 @@ function startPolling(jobId) {
             <source src="/download/${jobId}?preview=1" type="${audioMime}">
           </audio>
           <div class="job-actions">
-            <button class="btn btn-download"
-              data-jobid="${jobId}"
-              data-title="${safeTitle}"
-              data-ext="${fileExt}"
-              onclick="triggerDownload(this.dataset.jobid, this.dataset.title, this.dataset.ext)">${T('btn.download')}</button>
+            <a class="btn btn-download"
+               href="/download/${jobId}">${T('btn.download')}</a>
           </div>`;
 
         const wvImg = document.getElementById('wv-' + jobId);
@@ -1867,38 +1848,27 @@ function startPolling(jobId) {
 // the "⬇ Download" button on the card (which serves as a manual fallback).
 
 function triggerDownload(jobId, title, ext) {
-  const url = '/download/' + jobId + '?t=' + Date.now();
-  window.open(url, '_blank');
+  window.location.href = '/download/' + jobId + '?t=' + Date.now();
 }
 
 // ─── Floating bar: shows as soon as the first song is ready ──────────────────
 function updateFloatBar() {
   const all = Object.values(jobMap);
-  const doneCount = all.filter(j => j.card.classList.contains('is-done')).length;
+  const doneJobs = Object.entries(jobMap).filter(([, j]) => j.card.classList.contains('is-done'));
+  const doneCount = doneJobs.length;
   const bar  = document.getElementById('floatDlBar');
   const btn  = document.getElementById('floatDlBtn');
   const ar   = document.documentElement.lang === 'ar';
   if (doneCount > 0) {
-    bar.classList.add('visible');
+    const ids = doneJobs.map(([jid]) => jid).join(',');
+    btn.href = '/download-zip?jobs=' + encodeURIComponent(ids);
     btn.textContent = ar
       ? `⬇ تحميل الجاهزين (${doneCount})`
       : `⬇ Download Ready (${doneCount})`;
+    bar.classList.add('visible');
   } else {
     bar.classList.remove('visible');
   }
-}
-
-function floatDownloadReady() {
-  const btn = document.getElementById('floatDlBtn');
-  const ar  = document.documentElement.lang === 'ar';
-  const doneJobs = Object.entries(jobMap)
-    .filter(([, j]) => j.card.classList.contains('is-done'));
-  if (!doneJobs.length) return;
-  const ids = doneJobs.map(([jid]) => jid).join(',');
-  const url = '/download-zip?jobs=' + encodeURIComponent(ids);
-  btn.textContent = ar ? '✅ جارٍ التحميل…' : '✅ Downloading…';
-  window.open(url, '_blank');
-  setTimeout(() => { btn.disabled = false; updateFloatBar(); }, 3000);
 }
 
 function checkAllDone() {
@@ -1917,8 +1887,13 @@ function checkAllDone() {
   document.getElementById('doneTitle').textContent = T('done.all');
   document.getElementById('doneSubtitle').textContent = T('done.tracks', doneCount);
 
-  if (doneCount > 1) {
-    document.getElementById('downloadAllBtn').style.display = 'inline-block';
+  if (doneCount >= 1) {
+    const dlBtn = document.getElementById('downloadAllBtn');
+    const ids = Object.entries(jobMap)
+      .filter(([, j]) => j.card.classList.contains('is-done'))
+      .map(([jid]) => jid).join(',');
+    dlBtn.href = '/download-zip?jobs=' + encodeURIComponent(ids);
+    dlBtn.style.display = 'inline-block';
   }
 
   const ds = document.getElementById('doneSection');
