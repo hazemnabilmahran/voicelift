@@ -18,3 +18,9 @@ id = "I9wWtU8KSPgeIJJl5Kx8h"
 uri = "file://VoiceLift_Windows.zip"
 type = "unspecified"
 title = "VoiceLift Windows — Website (ffmpeg fixed)"
+
+[[outputs]]
+id = "ntOtINU4btv0rCflrILjw"
+uri = "file://exports/voicelift-icon.svg"
+type = "image"
+title = "VoiceLift Icon"

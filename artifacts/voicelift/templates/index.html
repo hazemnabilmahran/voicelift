@@ -1279,7 +1279,7 @@ function applyLang(lang) {
   if (footer) footer.textContent = ar ? 'VoiceLift — صُنع للمبدعين وعشاق الموسيقى.' : 'VoiceLift — Built for creators, podcasters, and music lovers.';
 
   renderHistory();
-  updateProcessBtn();
+  if (typeof selectedIds !== 'undefined') updateProcessBtn();
 }
 
 // ─── Init ─────────────────────────────────────────────────────
