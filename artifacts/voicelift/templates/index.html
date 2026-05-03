@@ -340,6 +340,7 @@
     .history-meta { font-size: 12px; color: var(--muted); margin-top: 2px; }
     .btn-redownload {
       flex-shrink: 0; font-size: 13px; font-weight: 600;
+      display: inline-block; text-decoration: none;
       background: transparent; border: 1px solid var(--accent); color: var(--accent);
       border-radius: 8px; padding: 6px 12px; cursor: pointer; transition: background 0.2s;
     }
@@ -1886,7 +1887,12 @@ function startPolling(jobId) {
 // the "⬇ Download" button on the card (which serves as a manual fallback).
 
 function triggerDownload(jobId, title, ext) {
-  window.location.href = '/download/' + jobId + '?t=' + Date.now();
+  const a = document.createElement('a');
+  a.href = '/download/' + jobId + '?t=' + Date.now();
+  if (title) a.download = title + (ext || '');
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => document.body.removeChild(a), 200);
 }
 
 // ─── Floating bar: shows as soon as the first song is ready ──────────────────
@@ -2037,7 +2043,7 @@ function renderHistory() {
         <div class="history-song-title">${safeTitle}</div>
         <div class="history-meta">${safeArtist ? safeArtist + ' · ' : ''}${safeDate}</div>
       </div>
-      <button class="btn-redownload" onclick="triggerDownload('${safeJobId}','${dlTitle}')">${T('history.download')}</button>
+      <a class="btn-redownload" href="/download/${safeJobId}" download="${escHtml(dlTitle)}">${T('history.download')}</a>
     </div>`;
   }).join('');
 }
