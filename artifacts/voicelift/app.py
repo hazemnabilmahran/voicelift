@@ -294,6 +294,12 @@ def get_status(job_id):
     with jobs_lock:
         job = jobs.get(job_id)
     if not job:
+        # Fallback: if output file exists on disk, job completed before this restart
+        out_dir = OUTPUT_DIR / job_id
+        if out_dir.exists():
+            for f in out_dir.iterdir():
+                if f.suffix in (".mp3", ".wav") and "_waveform" not in f.name:
+                    return jsonify({"status": "done", "progress": 100, "error": None})
         return jsonify({"error": "Job not found"}), 404
     return jsonify({
         "status": job["status"],
@@ -330,7 +336,9 @@ def download_file(job_id):
 
     mimetype = "audio/wav" if ext == ".wav" else "audio/mpeg"
     dl_name = f"{sanitize_filename(title)}{ext}"
-    return send_file(output_file, mimetype=mimetype, as_attachment=True, download_name=dl_name)
+    preview = request.args.get("preview") == "1"
+    return send_file(output_file, mimetype=mimetype,
+                     as_attachment=not preview, download_name=dl_name)
 
 
 @app.route("/download-zip", methods=["GET", "POST"])
@@ -382,6 +390,8 @@ def download_zip():
             zf.write(str(out_path), name)
 
     buf.seek(0)
+    if buf.getbuffer().nbytes <= 22:   # 22 bytes = empty ZIP end-of-central-directory
+        return jsonify({"error": "no_files", "message": "Files have expired or not found"}), 404
     return send_file(
         buf,
         mimetype="application/zip",
@@ -423,10 +433,17 @@ def upload_file_route():
 def get_waveform(job_id):
     with jobs_lock:
         job = jobs.get(job_id)
-    if not job or not job.get("waveform_file"):
-        return "Not found", 404
-    wf = job["waveform_file"]
-    if not Path(wf).exists():
+    wf = None
+    if job and job.get("waveform_file") and Path(job["waveform_file"]).exists():
+        wf = job["waveform_file"]
+    else:
+        out_dir = OUTPUT_DIR / job_id
+        if out_dir.exists():
+            for f in out_dir.iterdir():
+                if f.name.endswith("_waveform.png"):
+                    wf = str(f)
+                    break
+    if not wf:
         return "Not found", 404
     return send_file(wf, mimetype="image/png")
 

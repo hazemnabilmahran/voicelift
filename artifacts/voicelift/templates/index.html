@@ -1895,9 +1895,36 @@ function triggerDownload(jobId, title, ext) {
   setTimeout(() => document.body.removeChild(a), 200);
 }
 
+// ─── ZIP download with error handling ────────────────────────
+async function downloadZip(url, btn) {
+  const origText = btn ? btn.textContent : '';
+  if (btn) { btn.textContent = T('zip.preparing') || '⏳…'; btn.style.pointerEvents = 'none'; }
+  try {
+    const res = await fetch(url);
+    if (!res.ok) {
+      showError(T('err.zip'));
+      return;
+    }
+    const blob = await res.blob();
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'VoiceLift_Vocals.zip';
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); document.body.removeChild(a); }, 1000);
+    if (btn) btn.textContent = T('zip.done') || '✅';
+  } catch(e) {
+    showError(T('err.zip'));
+  } finally {
+    if (btn) {
+      btn.style.pointerEvents = '';
+      setTimeout(() => { if (btn.textContent !== origText) btn.textContent = origText; }, 3000);
+    }
+  }
+}
+
 // ─── Floating bar: shows as soon as the first song is ready ──────────────────
 function updateFloatBar() {
-  const all = Object.values(jobMap);
   const doneJobs = Object.entries(jobMap).filter(([, j]) => j.card.classList.contains('is-done'));
   const doneCount = doneJobs.length;
   const bar  = document.getElementById('floatDlBar');
@@ -1905,7 +1932,9 @@ function updateFloatBar() {
   const ar   = document.documentElement.lang === 'ar';
   if (doneCount > 0) {
     const ids = doneJobs.map(([jid]) => jid).join(',');
-    btn.href = '/download-zip?jobs=' + encodeURIComponent(ids);
+    const url = '/download-zip?jobs=' + encodeURIComponent(ids);
+    btn.onclick = (e) => { e.preventDefault(); downloadZip(url, btn); };
+    btn.href = '#';
     btn.textContent = ar
       ? `⬇ تحميل الجاهزين (${doneCount})`
       : `⬇ Download Ready (${doneCount})`;
@@ -1936,7 +1965,9 @@ function checkAllDone() {
     const ids = Object.entries(jobMap)
       .filter(([, j]) => j.card.classList.contains('is-done'))
       .map(([jid]) => jid).join(',');
-    dlBtn.href = '/download-zip?jobs=' + encodeURIComponent(ids);
+    const url = '/download-zip?jobs=' + encodeURIComponent(ids);
+    dlBtn.onclick = (e) => { e.preventDefault(); downloadZip(url, dlBtn); };
+    dlBtn.href = '#';
     dlBtn.style.display = 'inline-block';
   }
 
@@ -1959,6 +1990,7 @@ async function retryJob(jobId, itemId) {
         <div class="job-artist">${escHtml(item.artist || '')}</div>
       </div>
       <div class="job-status-icon">⏳</div>
+      <button class="btn-cancel-job" data-cancel-btn disabled title="${T('cancel.title')}">✕</button>
     </div>
     <div class="job-progress-area">
       <div class="progress-label">
@@ -1981,6 +2013,11 @@ async function retryJob(jobId, itemId) {
     const newJobId = data.jobs[0].job_id;
     delete jobMap[jobId];
     jobMap[newJobId] = { item, card };
+    const retryCb = card.querySelector('[data-cancel-btn]');
+    if (retryCb) {
+      retryCb.disabled = false;
+      retryCb.onclick = (e) => { e.stopPropagation(); cancelJob(newJobId, card, retryCb); };
+    }
     startPolling(newJobId);
   } catch (e) {
     showError(T('err.retry.network'));
@@ -1990,9 +2027,14 @@ async function retryJob(jobId, itemId) {
 // ─── Cancel Job ───────────────────────────────────────────────
 async function cancelJob(jobId, card, btn) {
   if (btn) btn.disabled = true;
+  // Immediate UI feedback — don't wait for next poll
+  const statusEl = card.querySelector('.status-text');
+  const iconEl2  = card.querySelector('.job-status-icon');
+  if (statusEl) statusEl.textContent = T('status.cancelling') || (document.documentElement.lang === 'ar' ? 'جار الإلغاء…' : 'Cancelling…');
+  if (iconEl2) iconEl2.textContent = '🚫';
   try {
     await fetch(`/cancel/${jobId}`, { method: 'POST' });
-    // UI update will happen via next poll (cancelled status)
+    // Final UI update will happen via next poll (cancelled status)
   } catch(e) {
     if (btn) btn.disabled = false;
   }
