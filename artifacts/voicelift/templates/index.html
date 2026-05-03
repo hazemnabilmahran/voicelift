@@ -1573,6 +1573,11 @@ async function loadUrl() {
     if (!res.ok) {
       if (data.error === 'spotify_no_credentials') {
         showSpotifySetup();
+      } else if (data.error === 'spotify_rate_limited') {
+        const ar = currentLang === 'ar';
+        showError(ar
+          ? 'Spotify غير متاح مؤقتاً (حد الطلبات). جرّب مرة أخرى بعد ساعة أو استخدم YouTube Music.'
+          : 'Spotify temporarily unavailable (rate limit). Try again in an hour or use YouTube Music.');
       } else {
         showError(data.error || T('err.load.url'));
       }

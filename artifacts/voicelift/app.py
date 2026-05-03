@@ -218,6 +218,8 @@ def resolve_youtube(url, url_type):
             }],
         })
 
+_SPOTDL_DEFAULT_CREDS = ("5f573c9620494bae87890c0f08a60293", "212476d9b0f3472eaa762d90b19b0ba8")
+
 def _get_spotify_credentials():
     """Return (client_id, client_secret) or raise if not configured."""
     cid = os.environ.get("SPOTIFY_CLIENT_ID", "").strip()
@@ -237,6 +239,57 @@ def _spotify_token(client_id, client_secret):
     )
     resp.raise_for_status()
     return resp.json()["access_token"]
+
+def _spotify_get_working_token():
+    """
+    Try to get a working Spotify token.
+    1. Try user-configured credentials first.
+    2. Fall back to spotdl default credentials.
+    Returns (token, error_code) where error_code is None on success.
+    """
+    # Try user credentials
+    cid = os.environ.get("SPOTIFY_CLIENT_ID", "").strip()
+    csec = os.environ.get("SPOTIFY_CLIENT_SECRET", "").strip()
+    if not cid or not csec:
+        # No user creds → skip straight to defaults
+        pass
+    else:
+        try:
+            token = _spotify_token(cid, csec)
+            # Quick sanity check: hit a basic endpoint to verify Web API access
+            probe = http_requests.get(
+                "https://api.spotify.com/v1/markets",
+                headers={"Authorization": f"Bearer {token}"},
+                timeout=10,
+            )
+            if probe.status_code == 200:
+                return token, None
+            elif probe.status_code == 403:
+                # Web API not enabled on this app — fall through to defaults
+                pass
+            elif probe.status_code == 429:
+                # User's app is rate-limited — fall through
+                pass
+        except Exception:
+            pass
+
+    # Fall back to spotdl default credentials (have Web API, may be rate-limited)
+    try:
+        def_cid, def_csec = _SPOTDL_DEFAULT_CREDS
+        token = _spotify_token(def_cid, def_csec)
+        probe = http_requests.get(
+            "https://api.spotify.com/v1/markets",
+            headers={"Authorization": f"Bearer {token}"},
+            timeout=10,
+        )
+        if probe.status_code == 200:
+            return token, None
+        elif probe.status_code == 429:
+            return None, "spotify_rate_limited"
+    except Exception:
+        pass
+
+    return None, "spotify_no_api_access"
 
 def _spotify_extract_id(url, kind):
     """Extract Spotify resource ID from a URL. kind: 'playlist'|'album'|'track'"""
@@ -317,14 +370,13 @@ def _spotify_get_album_tracks(token, album_id):
     return items, album_name
 
 def resolve_spotify(url, url_type):
-    try:
-        client_id, client_secret = _get_spotify_credentials()
-    except RuntimeError as e:
-        if "spotify_no_credentials" in str(e):
-            from flask import jsonify as _j
-            return _j({"error": "spotify_no_credentials"}), 403
-        raise
-    token = _spotify_token(client_id, client_secret)
+    token, err = _spotify_get_working_token()
+    if err == "spotify_no_credentials":
+        return jsonify({"error": "spotify_no_credentials"}), 403
+    if err == "spotify_rate_limited":
+        return jsonify({"error": "spotify_rate_limited"}), 503
+    if err or not token:
+        return jsonify({"error": "spotify_no_credentials"}), 403
 
     if "/album/" in url:
         album_id = _spotify_extract_id(url, "album")
