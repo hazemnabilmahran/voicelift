@@ -1668,15 +1668,11 @@ async function processSelected() {
       const card = tempCards[item_id];
       if (item && card) {
         jobMap[job_id] = { item, card };
-        // Add cancel button now that we have the job_id
-        const topEl = card.querySelector('.job-card-top');
-        if (topEl) {
-          const cb = document.createElement('button');
-          cb.className = 'btn-cancel-job';
-          cb.title = T('cancel.title');
-          cb.textContent = '✕';
-          cb.onclick = () => cancelJob(job_id, card, cb);
-          topEl.appendChild(cb);
+        // Enable the cancel button that was pre-built in buildJobCard
+        const cb = card.querySelector('[data-cancel-btn]');
+        if (cb) {
+          cb.disabled = false;
+          cb.onclick = (e) => { e.stopPropagation(); cancelJob(job_id, card, cb); };
         }
         startPolling(job_id);
       }
@@ -1697,6 +1693,7 @@ function buildJobCard(item) {
         <div class="job-artist">${escHtml(item.artist || '')}</div>
       </div>
       <div class="job-status-icon">⏳</div>
+      <button class="btn-cancel-job" data-cancel-btn disabled title="${T('cancel.title')}">✕</button>
     </div>
     <div class="job-progress-area">
       <div class="progress-label">
@@ -1814,8 +1811,9 @@ function startPolling(jobId) {
           saveLocalStats(ls);
         }
 
-        // Remove cancel button
-        card.querySelector('.btn-cancel-job')?.remove();
+        // Hide cancel button
+        const _cb = card.querySelector('[data-cancel-btn]');
+        if (_cb) { _cb.disabled = true; _cb.style.display = 'none'; }
 
         const rawTitle = item.title || 'vocals';
         const safeTitle = rawTitle.replace(/&/g,'&amp;').replace(/"/g,'&quot;');
@@ -1852,7 +1850,7 @@ function startPolling(jobId) {
         dot.style.display = 'none';
         card.classList.add('is-error');
         card.classList.remove('is-active');
-        card.querySelector('.btn-cancel-job')?.remove();
+        { const _cb2 = card.querySelector('[data-cancel-btn]'); if (_cb2) { _cb2.disabled = true; _cb2.style.display = 'none'; } }
         progressArea.innerHTML = `<div class="error-message">${T('status.cancelled')}</div>`;
         checkAllDone();
 
@@ -1862,7 +1860,7 @@ function startPolling(jobId) {
         dot.style.display = 'none';
         card.classList.add('is-error');
         card.classList.remove('is-active');
-        card.querySelector('.btn-cancel-job')?.remove();
+        { const _cb3 = card.querySelector('[data-cancel-btn]'); if (_cb3) { _cb3.disabled = true; _cb3.style.display = 'none'; } }
 
         progressArea.innerHTML = `
           <div class="error-message">${escHtml(error || T('err.generic'))}</div>
