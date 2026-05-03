@@ -388,10 +388,10 @@ def get_waveform(job_id):
     return send_file(wf, mimetype="image/png")
 
 
-# ─── Parallel Workers (2 songs at once, each gets half the cores) ─────────────
-MAX_WORKERS    = 2
+# ─── Sequential Worker (one song at a time, all cores to Demucs) ──────────────
+MAX_WORKERS    = 1
 _TOTAL_CPU     = os.cpu_count() or 4
-_NCPU          = max(1, _TOTAL_CPU // MAX_WORKERS)   # threads per Demucs process
+_NCPU          = _TOTAL_CPU   # all cores go to the single Demucs process
 
 _DEMUCS_ENV = {
     **os.environ,
