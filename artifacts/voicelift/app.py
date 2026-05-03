@@ -396,7 +396,7 @@ def _shm_dir(job_id):
     try:
         st = os.statvfs("/dev/shm")
         free_mb = (st.f_frsize * st.f_bavail) // (1024 * 1024)
-        if free_mb >= 800:          # need ~600-800 MB for mdx_extra working files
+        if free_mb >= 500:          # mdx needs ~400-500 MB (lighter than mdx_extra)
             return shm
     except Exception:
         pass
@@ -459,7 +459,8 @@ def process_item(job_id, item):
             [
                 "python", "/home/runner/workspace/artifacts/voicelift/demucs_runner.py",
                 "--two-stems=vocals",
-                "-n", "mdx_extra",
+                "-n", "mdx",
+                "--overlap", "0.1",
                 "-j", str(_NCPU),
                 "-o", str(demucs_out_dir),
                 str(audio_file),
