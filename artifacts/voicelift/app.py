@@ -132,6 +132,9 @@ def sanitize_filename(name):
 def update_job(job_id, **kwargs):
     with jobs_lock:
         if job_id in jobs:
+            # Never overwrite a cancelled job with a non-terminal status
+            if jobs[job_id].get("status") == "cancelled" and kwargs.get("status") not in ("cancelled", "error"):
+                return
             jobs[job_id].update(kwargs)
 
 
@@ -531,6 +534,11 @@ def process_item(job_id, item):
 
         if not audio_file or not Path(audio_file).exists():
             raise Exception("Download failed — audio file not found")
+
+        # Check if cancelled during download
+        with jobs_lock:
+            if jobs.get(job_id, {}).get("status") == "cancelled":
+                return
 
         # ── Pre-convert to WAV if needed (soundfile backend requires WAV/FLAC/OGG) ─
         if not audio_file.lower().endswith(".wav"):
