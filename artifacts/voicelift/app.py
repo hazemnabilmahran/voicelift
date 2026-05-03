@@ -327,7 +327,19 @@ def get_waveform(job_id):
     return send_file(wf, mimetype="image/png")
 
 
-# ─── Sequential Worker ────────────────────────────────────────
+# ─── Parallel Workers (2 songs at once, each gets half the cores) ─────────────
+MAX_WORKERS    = 2
+_TOTAL_CPU     = os.cpu_count() or 4
+_NCPU          = max(1, _TOTAL_CPU // MAX_WORKERS)   # threads per Demucs process
+
+_DEMUCS_ENV = {
+    **os.environ,
+    "OMP_NUM_THREADS":      str(_NCPU),
+    "MKL_NUM_THREADS":      str(_NCPU),
+    "OPENBLAS_NUM_THREADS": str(_NCPU),
+    "NUMEXPR_NUM_THREADS":  str(_NCPU),
+}
+
 def queue_worker():
     while True:
         job_id, item = job_queue.get()
@@ -337,15 +349,6 @@ def queue_worker():
             update_job(job_id, status="error", progress=0, error=str(e))
         finally:
             job_queue.task_done()
-
-_NCPU = os.cpu_count() or 4
-_DEMUCS_ENV = {
-    **os.environ,
-    "OMP_NUM_THREADS": str(_NCPU),
-    "MKL_NUM_THREADS": str(_NCPU),
-    "OPENBLAS_NUM_THREADS": str(_NCPU),
-    "NUMEXPR_NUM_THREADS": str(_NCPU),
-}
 
 def _shm_dir(job_id):
     """Use RAM disk when enough space is available, else fall back to disk."""
@@ -694,8 +697,8 @@ if __name__ == "__main__":
     INPUT_DIR.mkdir(parents=True, exist_ok=True)
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
-    worker_thread = threading.Thread(target=queue_worker, daemon=True)
-    worker_thread.start()
+    for _ in range(MAX_WORKERS):
+        threading.Thread(target=queue_worker, daemon=True).start()
 
     threading.Thread(target=cleanup_old_jobs, daemon=True).start()
 

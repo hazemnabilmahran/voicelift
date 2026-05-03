@@ -5,14 +5,15 @@ so torchcodec is never invoked.
 import os
 import sys
 
-_NCPU = str(os.cpu_count() or 4)
+# Threads per process — app.py divides total cores across MAX_WORKERS
+_NCPU = str(max(1, (os.cpu_count() or 4) // 2))
 os.environ.setdefault("OMP_NUM_THREADS",      _NCPU)
 os.environ.setdefault("MKL_NUM_THREADS",      _NCPU)
 os.environ.setdefault("OPENBLAS_NUM_THREADS", _NCPU)
 
 import torch
 torch.set_num_threads(int(_NCPU))
-torch.set_num_interop_threads(max(2, int(_NCPU) // 2))
+torch.set_num_interop_threads(max(1, int(_NCPU) // 2))
 
 import numpy as np
 import soundfile as sf
