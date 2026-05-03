@@ -29,6 +29,10 @@ STATS_FILE = BASE_DIR / "stats.json"
 jobs = {}
 jobs_lock = threading.Lock()
 
+# Track running subprocess per job for cancel support
+job_processes = {}
+job_processes_lock = threading.Lock()
+
 # Single sequential queue — one song at a time
 job_queue = queue_module.Queue()
 
@@ -63,6 +67,23 @@ def increment_stats(elapsed_seconds):
                 json.dump(s, f)
         except Exception:
             pass
+
+@app.route("/cancel/<job_id>", methods=["POST"])
+def cancel_job(job_id):
+    with jobs_lock:
+        job = jobs.get(job_id)
+    if not job:
+        return jsonify({"error": "Job not found"}), 404
+    update_job(job_id, status="cancelled", progress=0)
+    with job_processes_lock:
+        proc = job_processes.pop(job_id, None)
+    if proc:
+        try:
+            proc.kill()
+        except Exception:
+            pass
+    return jsonify({"ok": True})
+
 
 @app.route("/stats")
 def get_stats():
@@ -455,6 +476,11 @@ def process_item(job_id, item):
 
         # ── Stage 2: Separate (Demucs) ─────────────────────────
         # Stream stderr so it is never buffered in Python RAM
+        # Check if cancelled before starting Demucs
+        with jobs_lock:
+            if jobs.get(job_id, {}).get("status") == "cancelled":
+                return
+
         proc = subprocess.Popen(
             [
                 "python", "/home/runner/workspace/artifacts/voicelift/demucs_runner.py",
@@ -471,6 +497,10 @@ def process_item(job_id, item):
             env=_DEMUCS_ENV,
         )
 
+        # Store process handle for cancel support
+        with job_processes_lock:
+            job_processes[job_id] = proc
+
         update_job(job_id, progress=45)
 
         stderr_tail = []
@@ -486,8 +516,17 @@ def process_item(job_id, item):
 
         proc.wait(timeout=1200)
 
+        # Remove process handle after completion
+        with job_processes_lock:
+            job_processes.pop(job_id, None)
+
         # Delete input only AFTER Demucs has finished reading it
         shutil.rmtree(str(job_input_dir), ignore_errors=True)
+
+        # Check if cancelled during processing
+        with jobs_lock:
+            if jobs.get(job_id, {}).get("status") == "cancelled":
+                return
 
         if proc.returncode != 0:
             raise Exception(f"Separation failed: {''.join(stderr_tail[-20:])[-600:]}")
@@ -567,9 +606,9 @@ def process_item(job_id, item):
                    waveform_file=str(waveform_path) if waveform_path else None,
                    file_ext=file_ext)
 
-        # Cleanup runs 120 s after job completes — fully independent of download
+        # Cleanup runs 300 s after job completes — enough time for audio preview
         def _deferred_cleanup(jid, out_dir):
-            time.sleep(120)
+            time.sleep(300)
             shutil.rmtree(str(out_dir), ignore_errors=True)
             with jobs_lock:
                 jobs.pop(jid, None)

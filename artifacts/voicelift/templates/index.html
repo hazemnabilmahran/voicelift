@@ -1,12 +1,12 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="ar" dir="rtl">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>VoiceLift — Music Out. Voice In.</title>
+  <title>VoiceLift — استخراج الصوت</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Cairo:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -27,7 +27,7 @@
     html { scroll-behavior: smooth; }
 
     body {
-      font-family: 'Inter', sans-serif;
+      font-family: 'Cairo', 'Inter', sans-serif;
       background: var(--bg);
       color: var(--text);
       min-height: 100vh;
@@ -217,7 +217,7 @@
 
     /* ─── THEME TOGGLE ───────────────────────── */
     .theme-toggle {
-      margin-left: auto; background: none; border: 1px solid var(--border);
+      margin-inline-start: auto; background: none; border: 1px solid var(--border);
       border-radius: 8px; padding: 5px 9px; font-size: 15px;
       cursor: pointer; transition: border-color 0.2s, background 0.2s;
       line-height: 1;
@@ -426,7 +426,7 @@
     .song-list {
       display: flex; flex-direction: column; gap: 8px;
       max-height: 480px; overflow-y: auto;
-      padding-right: 4px; margin-bottom: 20px;
+      padding-inline-end: 4px; margin-bottom: 20px;
     }
     .song-list::-webkit-scrollbar { width: 4px; }
     .song-list::-webkit-scrollbar-track { background: transparent; }
@@ -634,6 +634,42 @@
       .process-bar { flex-direction: column; align-items: stretch; }
       .stats-inner { flex-direction: column; align-items: center; }
     }
+
+    /* ─── Audio Preview ──────────────────────── */
+    .audio-preview {
+      width: 100%; margin: 8px 0 4px;
+      border-radius: 6px; outline: none;
+      height: 36px; display: block;
+    }
+    .audio-preview::-webkit-media-controls-panel { background: var(--surface2); }
+
+    /* ─── Cancel Job Button ──────────────────── */
+    .btn-cancel-job {
+      flex-shrink: 0; background: transparent;
+      border: 1px solid var(--border); color: var(--muted);
+      border-radius: 6px; padding: 3px 9px; font-size: 12px;
+      cursor: pointer; transition: color 0.2s, border-color 0.2s;
+      line-height: 1.6;
+    }
+    .btn-cancel-job:hover { color: #f87171; border-color: #f87171; }
+
+    /* ─── ETA Badge ──────────────────────────── */
+    .eta-badge {
+      font-size: 11px; color: var(--muted);
+      margin-inline-start: 4px; opacity: 0.8;
+    }
+
+    /* ─── Drag Handle ────────────────────────── */
+    .drag-handle {
+      cursor: grab; color: var(--muted);
+      padding: 0 6px; font-size: 16px; flex-shrink: 0;
+      user-select: none; opacity: 0.5;
+      transition: opacity 0.2s;
+    }
+    .drag-handle:hover { opacity: 1; }
+    .drag-handle:active { cursor: grabbing; }
+    .song-card.drag-over { border-color: var(--accent) !important; background: var(--accent-dim) !important; }
+    .song-card.dragging { opacity: 0.4; }
   </style>
 </head>
 <body>
@@ -670,35 +706,35 @@
     <div class="waveform-box waveform-vocals" id="vocalsWave"></div>
   </div>
 
-  <h1>Music Out.<br><span class="green">Voice In.</span></h1>
-  <p>Remove background music from any song on YouTube or Spotify — instantly.</p>
-  <a href="#app" class="hero-cta">Try it now &rarr;</a>
+  <h1>الموسيقى خارج.<br><span class="green">الصوت داخل.</span></h1>
+  <p>أزل الموسيقى من أي أغنية على يوتيوب أو سبوتيفاي — فوراً.</p>
+  <a href="#app" class="hero-cta">جرّب الآن ←</a>
 </section>
 
 <!-- ═══════════════════════════════════════════
      HOW IT WORKS
 ═══════════════════════════════════════════ -->
 <section class="section">
-  <div class="section-label">How it works</div>
-  <div class="section-title">Three steps to vocal clarity</div>
+  <div class="section-label">كيف يعمل</div>
+  <div class="section-title">ثلاث خطوات للصوت النقي</div>
   <div class="steps">
     <div class="step observe-animate" style="transition-delay:0s">
       <div class="step-num">1</div>
       <div class="step-icon">🔗</div>
-      <h3>Paste a link</h3>
-      <p>Drop any YouTube, YouTube Music, or Spotify link — single track or full playlist.</p>
+      <h3>الصق رابط</h3>
+      <p>ضع أي رابط من يوتيوب أو يوتيوب ميوزيك أو سبوتيفاي — أغنية واحدة أو قائمة كاملة.</p>
     </div>
     <div class="step observe-animate" style="transition-delay:0.1s">
       <div class="step-num">2</div>
       <div class="step-icon">🎵</div>
-      <h3>Pick your songs</h3>
-      <p>Browse the track list and check the ones you want to extract vocals from.</p>
+      <h3>اختر أغانيك</h3>
+      <p>تصفّح قائمة الأغاني واختر ما تريد استخراج الصوت منه.</p>
     </div>
     <div class="step observe-animate" style="transition-delay:0.2s">
       <div class="step-num">3</div>
       <div class="step-icon">⬇️</div>
-      <h3>Download vocals</h3>
-      <p>Each song is processed one by one. Your browser downloads the vocals MP3 the moment it's ready.</p>
+      <h3>حمّل الصوت</h3>
+      <p>تُعالج كل أغنية بالترتيب، ويُحمَّل الصوت تلقائياً فور انتهاء المعالجة.</p>
     </div>
   </div>
 </section>
@@ -710,15 +746,15 @@
   <div class="stats-inner">
     <div class="stat-item observe-animate" style="transition-delay:0s">
       <div class="stat-value" id="statSongs">0</div>
-      <div class="stat-label">🎵 Songs Processed</div>
+      <div class="stat-label">🎵 أغاني مُعالَجة</div>
     </div>
     <div class="stat-item observe-animate" style="transition-delay:0.1s">
       <div class="stat-value" id="statToday">0</div>
-      <div class="stat-label">📅 Today's Songs</div>
+      <div class="stat-label">📅 أغاني اليوم</div>
     </div>
     <div class="stat-item observe-animate" style="transition-delay:0.2s">
       <div class="stat-value" id="statSaved">0 min</div>
-      <div class="stat-label">⏱ Time Saved (est.)</div>
+      <div class="stat-label">⏱ وقت تم توفيره</div>
     </div>
   </div>
 </div>
@@ -727,28 +763,28 @@
      FEATURES GRID
 ═══════════════════════════════════════════ -->
 <section class="section">
-  <div class="section-label">Features</div>
-  <div class="section-title">Built to be simple</div>
+  <div class="section-label">المميزات</div>
+  <div class="section-title">بُني ليكون بسيطاً</div>
   <div class="features-grid">
     <div class="feature-card observe-animate" style="transition-delay:0s">
       <div class="feature-icon">🎤</div>
-      <h3>Vocals Only</h3>
-      <p>Crystal clear voice, zero background music using the htdemucs AI model.</p>
+      <h3>صوت بدون موسيقى</h3>
+      <p>صوت نقي تماماً بدون أي موسيقى خلفية باستخدام نموذج الذكاء الاصطناعي MDX.</p>
     </div>
     <div class="feature-card observe-animate" style="transition-delay:0.08s">
       <div class="feature-icon">📋</div>
-      <h3>Full Playlists</h3>
-      <p>Paste a playlist URL, select the songs you want, and process them all.</p>
+      <h3>قوائم كاملة</h3>
+      <p>الصق رابط قائمة تشغيل، اختر الأغاني، وعالجها كلها دفعةً واحدة.</p>
     </div>
     <div class="feature-card observe-animate" style="transition-delay:0.16s">
       <div class="feature-icon">⚡</div>
-      <h3>One by One</h3>
-      <p>Each song downloads the moment its vocals are extracted — no waiting for the batch.</p>
+      <h3>واحدة تلو الأخرى</h3>
+      <p>تُحمَّل كل أغنية فور انتهاء معالجتها — دون انتظار بقية القائمة.</p>
     </div>
     <div class="feature-card observe-animate" style="transition-delay:0.24s">
       <div class="feature-icon">🗑️</div>
-      <h3>Zero Storage</h3>
-      <p>Files are deleted from the server instantly after your download — nothing is kept.</p>
+      <h3>لا تخزين</h3>
+      <p>تُحذف الملفات من السيرفر فور تحميلها — لا شيء يُحفظ.</p>
     </div>
   </div>
 </section>
@@ -760,8 +796,8 @@
 ═══════════════════════════════════════════ -->
 <div id="app">
 
-  <div class="app-section-title">Extract Vocals</div>
-  <div class="app-section-sub">Paste a YouTube or Spotify link to extract vocals</div>
+  <div class="app-section-title">استخراج الصوت</div>
+  <div class="app-section-sub">الصق رابط يوتيوب أو سبوتيفاي لاستخراج الصوت</div>
 
   <div class="error-banner" id="errorBanner">
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -775,20 +811,20 @@
       type="url"
       class="url-input"
       id="urlInput"
-      placeholder="Paste a YouTube, YouTube Music, or Spotify link…"
+      placeholder="الصق رابط يوتيوب أو سبوتيفاي هنا…"
       autocomplete="off"
       spellcheck="false"
     />
     <button class="btn btn-primary" id="loadBtn" onclick="loadUrl()">
-      <span id="loadBtnText">Load</span>
+      <span id="loadBtnText">بحث</span>
       <div class="spinner" id="loadSpinner" style="display:none;"></div>
     </button>
   </div>
 
   <div class="upload-row">
-    <label class="btn-upload" for="fileUpload">📂 Upload File</label>
+    <label class="btn-upload" for="fileUpload">📂 رفع ملف</label>
     <input type="file" id="fileUpload" accept=".mp3,.wav,.m4a,.ogg,.flac" style="display:none" onchange="handleFileUpload(this)">
-    <span class="upload-hint">MP3, WAV, M4A, OGG, FLAC — processed directly</span>
+    <span class="upload-hint">MP3، WAV، M4A، OGG، FLAC — تُعالج مباشرةً</span>
   </div>
 
   <div class="supported-badges">
@@ -814,13 +850,13 @@
         <span id="playlistCount"></span>
       </div>
       <div class="playlist-actions">
-        <button class="btn btn-ghost" onclick="selectAll()">Select All</button>
-        <button class="btn btn-ghost" onclick="deselectAll()">Deselect All</button>
+        <button class="btn btn-ghost" onclick="selectAll()">تحديد الكل</button>
+        <button class="btn btn-ghost" onclick="deselectAll()">إلغاء التحديد</button>
       </div>
     </div>
     <div class="song-list" id="songList"></div>
     <div class="quality-row">
-      <span>Output quality:</span>
+      <span>جودة الإخراج:</span>
       <label><input type="radio" name="quality" value="128k"> 128k MP3</label>
       <label><input type="radio" name="quality" value="320k" checked> 320k MP3</label>
       <label><input type="radio" name="quality" value="wav"> WAV (lossless)</label>
@@ -828,14 +864,14 @@
     <div class="process-bar">
       <span class="process-count" id="processCount">0 songs selected</span>
       <button class="btn btn-primary" id="processBtn" onclick="showConfirmModal()" disabled>
-        Remove Music from Selected
+        إزالة الموسيقى من المحدد
       </button>
     </div>
   </div>
 
   <!-- Processing queue -->
   <div class="queue-section" id="queueSection">
-    <h2>Processing Queue</h2>
+    <h2>قائمة المعالجة</h2>
     <div class="job-list" id="jobList"></div>
   </div>
 
@@ -844,11 +880,11 @@
     <div class="done-icon">
       <svg viewBox="0 0 24 24" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
     </div>
-    <h2 id="doneTitle">All Done!</h2>
+    <h2 id="doneTitle">اكتمل!</h2>
     <p id="doneSubtitle"></p>
-    <button class="btn btn-primary" onclick="resetApp()">Process Another</button>
+    <button class="btn btn-primary" onclick="resetApp()">معالجة أخرى</button>
     <br>
-    <button class="btn-download-all" id="downloadAllBtn" onclick="downloadAllZip()" style="display:none">⬇ Download All as ZIP</button>
+    <button class="btn-download-all" id="downloadAllBtn" onclick="downloadAllZip()" style="display:none">⬇ تحميل الكل ZIP</button>
   </div>
 
 </div><!-- #app -->
@@ -857,8 +893,8 @@
 <div class="history-section" id="historySection" style="display:none">
   <div class="divider" style="margin-bottom:40px"></div>
   <div class="history-header">
-    <div class="history-title">⏱ Download History</div>
-    <button class="btn-clear-history" onclick="clearHistory()">Clear History</button>
+    <div class="history-title">⏱ سجل التحميل</div>
+    <button class="btn-clear-history" onclick="clearHistory()">مسح السجل</button>
   </div>
   <div id="historyList"></div>
 </div>
@@ -866,21 +902,21 @@
 <!-- Confirm-downloads modal — one user gesture unlocks all auto-downloads -->
 <div class="modal-overlay" id="confirmModal">
   <div class="modal-box">
-    <h3>Allow Downloads?</h3>
+    <h3>السماح بالتحميل؟</h3>
     <p>
-      Your songs will be processed one by one.<br>
-      Click <strong>Start Processing</strong> to begin —
-      this single click grants your browser permission to download each file automatically as it finishes.
+      ستُعالَج أغانيك واحدةً تلو الأخرى.<br>
+      انقر <strong>بدء المعالجة</strong> للبدء —
+      هذه النقرة تمنح متصفحك صلاحية تحميل كل ملف تلقائياً فور انتهائه.
     </p>
     <div class="modal-actions">
-      <button class="btn-cancel" onclick="closeConfirmModal()">Cancel</button>
-      <button class="btn-start" onclick="startConfirmedProcess()">Start Processing</button>
+      <button class="btn-cancel" onclick="closeConfirmModal()">إلغاء</button>
+      <button class="btn-start" onclick="startConfirmedProcess()">بدء المعالجة</button>
     </div>
   </div>
 </div>
 
 <footer>
-  VoiceLift &mdash; Built for creators, podcasters, and music lovers.
+  VoiceLift &mdash; صُنع للمبدعين وعشاق الموسيقى.
 </footer>
 
 <script>
@@ -990,28 +1026,28 @@ async function handleFileUpload(input) {
   const loadBtnText = document.getElementById('loadBtnText');
   loadBtn.disabled = true;
   loadSpinner.style.display = 'inline-block';
-  loadBtnText.textContent = 'Uploading…';
+  loadBtnText.textContent = 'جار الرفع…';
   const form = new FormData();
   form.append('file', file);
   try {
     const res = await fetch('/upload', { method: 'POST', body: form });
     const data = await res.json();
-    if (!res.ok) { showError(data.error || 'Upload failed.'); return; }
+    if (!res.ok) { showError(data.error || 'فشل الرفع.'); return; }
     resolvedItems = data.items || [];
     selectedIds = new Set(resolvedItems.map(i => i.id));
-    document.getElementById('playlistName').textContent = resolvedItems[0]?.title || 'Uploaded File';
+    document.getElementById('playlistName').textContent = resolvedItems[0]?.title || 'ملف مرفوع';
     document.getElementById('playlistCount').textContent =
-      `${resolvedItems.length} track${resolvedItems.length !== 1 ? 's' : ''}`;
+      `${resolvedItems.length} مسار`;
     renderSongList();
     updateProcessBtn();
     document.getElementById('playlistSection').classList.add('visible', 'fade-in-up');
     document.getElementById('playlistSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
   } catch (e) {
-    showError('Upload failed — network error.');
+    showError('فشل الرفع — خطأ في الشبكة.');
   } finally {
     loadBtn.disabled = false;
     loadSpinner.style.display = 'none';
-    loadBtnText.textContent = 'Load';
+    loadBtnText.textContent = 'بحث';
     input.value = '';
   }
 }
@@ -1024,8 +1060,8 @@ async function requestNotificationPermission() {
 }
 function sendDoneNotification(title) {
   if ('Notification' in window && Notification.permission === 'granted') {
-    new Notification('VoiceLift — Done!', {
-      body: `"${title}" vocals are ready to download.`,
+    new Notification('VoiceLift — تم!', {
+      body: `"${title}" — الصوت جاهز للتحميل.`,
       silent: true,
     });
   }
@@ -1067,10 +1103,10 @@ function thumbHtml(src, thumbCls, phCls) {
 function updateProcessBtn() {
   const n = selectedIds.size;
   document.getElementById('processCount').textContent =
-    n === 0 ? 'No songs selected' : `${n} song${n > 1 ? 's' : ''} selected`;
+    n === 0 ? 'لا توجد أغاني محددة' : `${n} ${n === 1 ? 'أغنية محددة' : 'أغاني محددة'}`;
   const btn = document.getElementById('processBtn');
   btn.disabled = n === 0;
-  btn.textContent = n > 0 ? `Remove Music from Selected (${n})` : 'Remove Music from Selected';
+  btn.textContent = n > 0 ? `إزالة الموسيقى من المحدد (${n})` : 'إزالة الموسيقى من المحدد';
 }
 
 // ─── Section 1: Load URL ──────────────────────────────────────
@@ -1080,7 +1116,7 @@ document.getElementById('urlInput').addEventListener('keydown', e => {
 
 async function loadUrl() {
   const url = document.getElementById('urlInput').value.trim();
-  if (!url) { showError('Please enter a link or song name first.'); return; }
+  if (!url) { showError('أدخل رابطاً أو اسم أغنية أولاً.'); return; }
   setLoading(true);
   document.getElementById('errorBanner').classList.remove('visible');
   try {
@@ -1090,36 +1126,40 @@ async function loadUrl() {
       body: JSON.stringify({ url }),
     });
     const data = await res.json();
-    if (!res.ok) { showError(data.error || 'Failed to load URL.'); return; }
+    if (!res.ok) { showError(data.error || 'فشل تحميل الرابط.'); return; }
 
     resolvedItems = data.items || [];
     selectedIds = new Set(resolvedItems.map(i => i.id));
 
     document.getElementById('playlistName').textContent =
-      data.playlist_name || (data.type === 'single' ? resolvedItems[0]?.title : 'Playlist');
+      data.playlist_name || (data.type === 'single' ? resolvedItems[0]?.title : 'قائمة تشغيل');
     document.getElementById('playlistCount').textContent =
-      `${resolvedItems.length} track${resolvedItems.length !== 1 ? 's' : ''}`;
+      `${resolvedItems.length} مسار`;
 
     renderSongList();
     updateProcessBtn();
     document.getElementById('playlistSection').classList.add('visible', 'fade-in-up');
     document.getElementById('playlistSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
   } catch (err) {
-    showError('Network error — is the server running?');
+    showError('خطأ في الشبكة — هل السيرفر يعمل؟');
   } finally {
     setLoading(false);
   }
 }
 
 // ─── Section 2: Playlist ──────────────────────────────────────
+let dragSrcIdx = null;
+
 function renderSongList() {
   const list = document.getElementById('songList');
   list.innerHTML = '';
-  resolvedItems.forEach(item => {
+  resolvedItems.forEach((item, idx) => {
     const card = document.createElement('div');
     card.className = 'song-card fade-in-up' + (selectedIds.has(item.id) ? ' selected' : '');
     card.dataset.id = item.id;
+    card.draggable = true;
     card.innerHTML = `
+      <div class="drag-handle" title="اسحب لإعادة الترتيب">⠿</div>
       ${thumbHtml(item.thumbnail, 'song-thumb', 'song-thumb-placeholder')}
       <div class="song-info">
         <div class="song-title">${escHtml(item.title)}</div>
@@ -1128,7 +1168,40 @@ function renderSongList() {
       <div class="song-checkbox">
         <svg viewBox="0 0 12 12"><polyline points="1.5 6 4.5 9 10.5 3" stroke="#000" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </div>`;
-    card.addEventListener('click', () => toggleSong(item.id, card));
+
+    // Selection toggle — skip if clicking drag handle
+    card.addEventListener('click', e => {
+      if (e.target.closest('.drag-handle')) return;
+      toggleSong(item.id, card);
+    });
+
+    // Drag-to-reorder
+    card.addEventListener('dragstart', e => {
+      dragSrcIdx = idx;
+      card.classList.add('dragging');
+      e.dataTransfer.effectAllowed = 'move';
+    });
+    card.addEventListener('dragend', () => {
+      card.classList.remove('dragging');
+      list.querySelectorAll('.song-card').forEach(c => c.classList.remove('drag-over'));
+    });
+    card.addEventListener('dragover', e => {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+      list.querySelectorAll('.song-card').forEach(c => c.classList.remove('drag-over'));
+      card.classList.add('drag-over');
+    });
+    card.addEventListener('dragleave', () => card.classList.remove('drag-over'));
+    card.addEventListener('drop', e => {
+      e.preventDefault();
+      if (dragSrcIdx !== null && dragSrcIdx !== idx) {
+        const [moved] = resolvedItems.splice(dragSrcIdx, 1);
+        resolvedItems.splice(idx, 0, moved);
+        dragSrcIdx = null;
+        renderSongList();
+      }
+    });
+
     list.appendChild(card);
   });
 }
@@ -1176,7 +1249,7 @@ async function downloadAllZip() {
 
   const btn = document.getElementById('downloadAllBtn');
   btn.disabled = true;
-  btn.textContent = '⏳ Preparing ZIP…';
+  btn.textContent = '⏳ جار تحضير ZIP…';
 
   try {
     const jobIds = doneJobs.map(([jobId]) => jobId);
@@ -1195,12 +1268,12 @@ async function downloadAllZip() {
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 10000);
-    btn.textContent = '✅ Downloaded!';
-    setTimeout(() => { btn.textContent = '⬇ Download All as ZIP'; btn.disabled = false; }, 3000);
+    btn.textContent = '✅ تم التحميل!';
+    setTimeout(() => { btn.textContent = '⬇ تحميل الكل ZIP'; btn.disabled = false; }, 3000);
   } catch (e) {
-    btn.textContent = '⬇ Download All as ZIP';
+    btn.textContent = '⬇ تحميل الكل ZIP';
     btn.disabled = false;
-    alert('ZIP download failed. Try downloading songs individually.');
+    alert('فشل تحميل ZIP. جرّب تحميل الأغاني بشكل منفرد.');
   }
 }
 
@@ -1233,18 +1306,28 @@ async function processSelected() {
       body: JSON.stringify({ items: itemsWithQuality }),
     });
     const data = await res.json();
-    if (!res.ok) { showError(data.error || 'Failed to start processing.'); return; }
+    if (!res.ok) { showError(data.error || 'فشل بدء المعالجة.'); return; }
 
     data.jobs.forEach(({ item_id, job_id }) => {
       const item = resolvedItems.find(i => i.id === item_id);
       const card = tempCards[item_id];
       if (item && card) {
         jobMap[job_id] = { item, card };
+        // Add cancel button now that we have the job_id
+        const topEl = card.querySelector('.job-card-top');
+        if (topEl) {
+          const cb = document.createElement('button');
+          cb.className = 'btn-cancel-job';
+          cb.title = 'إلغاء';
+          cb.textContent = '✕';
+          cb.onclick = () => cancelJob(job_id, card, cb);
+          topEl.appendChild(cb);
+        }
         startPolling(job_id);
       }
     });
   } catch (err) {
-    showError('Failed to start processing — network error.');
+    showError('فشل بدء المعالجة — خطأ في الشبكة.');
   }
 }
 
@@ -1263,7 +1346,7 @@ function buildJobCard(item) {
     <div class="job-progress-area">
       <div class="progress-label">
         <div class="dot"></div>
-        <span class="status-text">Waiting…</span>
+        <span class="status-text">في الانتظار…</span>
       </div>
       <div class="progress-bar-track">
         <div class="progress-bar-fill" style="width:0%"></div>
@@ -1298,43 +1381,71 @@ function startPolling(jobId) {
 
       if (status === 'queued') {
         iconEl.textContent = '⏳';
-        statusText.textContent = 'Waiting in queue…';
+        // ETA: count active/queued jobs ahead to estimate wait
+        const jobList = Object.values(jobMap);
+        const myPos = jobList.filter(j =>
+          j.card !== card &&
+          !j.card.classList.contains('is-done') &&
+          !j.card.classList.contains('is-error') &&
+          (j.card.classList.contains('is-active') || !j.card.classList.contains('is-done'))
+        ).length;
+        const s = getLocalStats();
+        const avgSecs = s.avgSongTime || 150;
+        const etaMins = Math.max(1, Math.round((myPos * avgSecs) / 60));
+        const etaText = myPos > 0 ? ` — ~${etaMins} د` : '';
+        statusText.textContent = `في انتظار الدور${etaText}`;
         card.classList.remove('is-active');
         scheduleNext('queued');
 
       } else if (status === 'downloading') {
         iconEl.textContent = '⬇️';
-        statusText.textContent = 'Downloading audio…';
+        statusText.textContent = 'جار التحميل…';
         card.classList.add('is-active');
+        if (!card._startTime) card._startTime = Date.now();
         scheduleNext('downloading');
 
       } else if (status === 'processing') {
         iconEl.textContent = '🎛️';
-        statusText.textContent = 'Removing music…';
+        statusText.textContent = 'جار إزالة الموسيقى…';
+        if (!card._startTime) card._startTime = Date.now();
         scheduleNext('processing');
 
       } else if (status === 'done') {
         stopped = true;
         iconEl.textContent = '✅';
-        statusText.textContent = 'Done — saving to your device…';
+        statusText.textContent = 'تم — جار الحفظ على جهازك…';
         dot.style.display = 'none';
         progressFill.style.width = '100%';
         card.classList.add('is-done');
         card.classList.remove('is-active');
 
+        // Track avg processing time for ETA
+        if (card._startTime) {
+          const elapsed = (Date.now() - card._startTime) / 1000;
+          const ls = getLocalStats();
+          ls.avgSongTime = ls.avgSongTime ? Math.round(ls.avgSongTime * 0.7 + elapsed * 0.3) : Math.round(elapsed);
+          saveLocalStats(ls);
+        }
+
+        // Remove cancel button
+        card.querySelector('.btn-cancel-job')?.remove();
+
         const rawTitle = item.title || 'vocals';
         const safeTitle = rawTitle.replace(/&/g,'&amp;').replace(/"/g,'&quot;');
         const fileExt = item.quality === 'wav' ? '.wav' : '.mp3';
-        const panelId   = 'remix-' + jobId;
+        const audioMime = item.quality === 'wav' ? 'audio/wav' : 'audio/mpeg';
         progressArea.innerHTML = `
-          <div class="progress-label" style="color:var(--accent);margin-bottom:8px">✅ Vocals ready</div>
+          <div class="progress-label" style="color:var(--accent);margin-bottom:8px">✅ الصوت جاهز</div>
           <img class="waveform-preview" id="wv-${jobId}" alt="Waveform">
+          <audio class="audio-preview" controls preload="none">
+            <source src="/download/${jobId}?preview=1" type="${audioMime}">
+          </audio>
           <div class="job-actions">
             <button class="btn btn-download"
               data-jobid="${jobId}"
               data-title="${safeTitle}"
               data-ext="${fileExt}"
-              onclick="triggerDownload(this.dataset.jobid, this.dataset.title, this.dataset.ext)">⬇ Download</button>
+              onclick="triggerDownload(this.dataset.jobid, this.dataset.title, this.dataset.ext)">⬇ تحميل</button>
           </div>`;
 
         const wvImg = document.getElementById('wv-' + jobId);
@@ -1351,17 +1462,28 @@ function startPolling(jobId) {
         triggerDownload(jobId, rawTitle, fileExt);
         checkAllDone();
 
+      } else if (status === 'cancelled') {
+        stopped = true;
+        iconEl.textContent = '🚫';
+        dot.style.display = 'none';
+        card.classList.add('is-error');
+        card.classList.remove('is-active');
+        card.querySelector('.btn-cancel-job')?.remove();
+        progressArea.innerHTML = `<div class="error-message">تم الإلغاء</div>`;
+        checkAllDone();
+
       } else if (status === 'error') {
         stopped = true;
         iconEl.textContent = '❌';
         dot.style.display = 'none';
         card.classList.add('is-error');
         card.classList.remove('is-active');
+        card.querySelector('.btn-cancel-job')?.remove();
 
         progressArea.innerHTML = `
-          <div class="error-message">${escHtml(error || 'An error occurred.')}</div>
+          <div class="error-message">${escHtml(error || 'حدث خطأ.')}</div>
           <div class="job-actions">
-            <button class="btn btn-retry" onclick="retryJob('${jobId}', '${escHtml(item.id)}')">Retry</button>
+            <button class="btn btn-retry" onclick="retryJob('${jobId}', '${escHtml(item.id)}')">إعادة المحاولة</button>
           </div>`;
 
         checkAllDone();
@@ -1401,9 +1523,9 @@ function checkAllDone() {
   if (!finished) return;
 
   const doneCount = all.filter(j => j.card.classList.contains('is-done')).length;
-  document.getElementById('doneTitle').textContent = `All Done! 🎉`;
+  document.getElementById('doneTitle').textContent = `اكتمل! 🎉`;
   document.getElementById('doneSubtitle').textContent =
-    `${doneCount} vocal track${doneCount !== 1 ? 's' : ''} ready.`;
+    `${doneCount} ${doneCount === 1 ? 'مسار صوتي جاهز' : 'مسارات صوتية جاهزة'}.`;
 
   // Show Download All if there are multiple completed tracks
   if (doneCount > 1) {
@@ -1433,7 +1555,7 @@ async function retryJob(jobId, itemId) {
     <div class="job-progress-area">
       <div class="progress-label">
         <div class="dot"></div>
-        <span class="status-text">Waiting…</span>
+        <span class="status-text">في الانتظار…</span>
       </div>
       <div class="progress-bar-track">
         <div class="progress-bar-fill" style="width:0%"></div>
@@ -1447,13 +1569,24 @@ async function retryJob(jobId, itemId) {
       body: JSON.stringify({ items: [item] }),
     });
     const data = await res.json();
-    if (!res.ok || !data.jobs?.length) { showError('Retry failed.'); return; }
+    if (!res.ok || !data.jobs?.length) { showError('فشلت إعادة المحاولة.'); return; }
     const newJobId = data.jobs[0].job_id;
     delete jobMap[jobId];
     jobMap[newJobId] = { item, card };
     startPolling(newJobId);
   } catch (e) {
-    showError('Retry failed — network error.');
+    showError('فشلت إعادة المحاولة — خطأ في الشبكة.');
+  }
+}
+
+// ─── Cancel Job ───────────────────────────────────────────────
+async function cancelJob(jobId, card, btn) {
+  if (btn) btn.disabled = true;
+  try {
+    await fetch(`/cancel/${jobId}`, { method: 'POST' });
+    // UI update will happen via next poll (cancelled status)
+  } catch(e) {
+    if (btn) btn.disabled = false;
   }
 }
 
@@ -1502,7 +1635,7 @@ function renderHistory() {
         <div class="history-song-title">${safeTitle}</div>
         <div class="history-meta">${safeArtist ? safeArtist + ' · ' : ''}${safeDate}</div>
       </div>
-      <button class="btn-redownload" onclick="triggerDownload('${safeJobId}','${dlTitle}')">⬇ Download Again</button>
+      <button class="btn-redownload" onclick="triggerDownload('${safeJobId}','${dlTitle}')">⬇ إعادة التحميل</button>
     </div>`;
   }).join('');
 }
