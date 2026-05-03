@@ -469,6 +469,21 @@ def process_item(job_id, item):
         if not audio_file or not Path(audio_file).exists():
             raise Exception("Download failed — audio file not found")
 
+        # ── Pre-convert to WAV if needed (soundfile backend requires WAV/FLAC/OGG) ─
+        if not audio_file.lower().endswith(".wav"):
+            wav_path = str(Path(audio_file).with_suffix(".wav"))
+            subprocess.run(
+                ["ffmpeg", "-y", "-i", audio_file, "-ar", "44100", "-ac", "2", wav_path],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                check=True,
+            )
+            try:
+                os.remove(audio_file)
+            except Exception:
+                pass
+            audio_file = wav_path
+
         update_job(job_id, status="processing", progress=35)
 
         # ── Kick off prefetch of next queued job ───────────────
