@@ -370,7 +370,7 @@ def process_item(job_id, item):
             [
                 "python", "/home/runner/workspace/artifacts/voicelift/demucs_runner.py",
                 "--two-stems=vocals",
-                "-n", "htdemucs",
+                "-n", "mdx_extra",
                 "-o", str(demucs_out_dir),
                 str(audio_file),
             ],
