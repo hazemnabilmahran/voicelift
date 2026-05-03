@@ -306,14 +306,30 @@ def download_file(job_id):
     with jobs_lock:
         job = jobs.get(job_id)
 
-    if not job or not job.get("output_file"):
+    output_file = None
+    ext = ".mp3"
+    title = "vocals"
+
+    if job and job.get("output_file") and Path(job["output_file"]).exists():
+        output_file = job["output_file"]
+        ext = job.get("file_ext", ".mp3")
+        title = job.get("title", "vocals")
+    else:
+        # Fallback: scan disk in case server was restarted
+        out_dir = OUTPUT_DIR / job_id
+        if out_dir.exists():
+            for f in out_dir.iterdir():
+                if f.suffix in (".mp3", ".wav") and "_waveform" not in f.name:
+                    output_file = str(f)
+                    ext = f.suffix
+                    title = f.stem
+                    break
+
+    if not output_file:
         return "Not found", 404, {"Content-Type": "text/plain"}
 
-    output_file = job["output_file"]
-    ext = job.get("file_ext", ".mp3")
     mimetype = "audio/wav" if ext == ".wav" else "audio/mpeg"
-    dl_name = f"{sanitize_filename(job.get('title', 'vocals'))}{ext}"
-
+    dl_name = f"{sanitize_filename(title)}{ext}"
     return send_file(output_file, mimetype=mimetype, as_attachment=True, download_name=dl_name)
 
 
@@ -337,13 +353,25 @@ def download_zip():
             snapshot = [(jid, jobs.get(jid)) for jid in job_ids]
 
         for jid, job in snapshot:
-            if not job or not job.get("output_file"):
+            # Resolve output file: prefer in-memory job, fall back to disk scan
+            out_path = None
+            if job and job.get("output_file"):
+                p = Path(job["output_file"])
+                if p.exists():
+                    out_path = p
+            if out_path is None:
+                # Fallback: scan the job's output directory on disk
+                out_dir = OUTPUT_DIR / jid
+                if out_dir.exists():
+                    for f in out_dir.iterdir():
+                        if f.suffix in (".mp3", ".wav") and "_waveform" not in f.name:
+                            out_path = f
+                            break
+            if out_path is None:
                 continue
-            out_path = Path(job["output_file"])
-            if not out_path.exists():
-                continue
-            ext = job.get("file_ext", ".mp3")
-            base = sanitize_filename(job.get("title", "vocals"))
+
+            ext = out_path.suffix
+            base = sanitize_filename(out_path.stem)
             name = f"{base}{ext}"
             # Deduplicate names within the same ZIP
             if name in seen_names:
