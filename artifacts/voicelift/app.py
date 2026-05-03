@@ -388,10 +388,12 @@ def get_waveform(job_id):
     return send_file(wf, mimetype="image/png")
 
 
-# ─── Sequential Worker (one song at a time, all cores to Demucs) ──────────────
+# ─── Sequential Worker (one song at a time) ────────────────────────────────────
 MAX_WORKERS    = 1
 _TOTAL_CPU     = os.cpu_count() or 4
-_NCPU          = _TOTAL_CPU   # all cores go to the single Demucs process
+# Limit Demucs parallel jobs to 1 — MDX is a 4-model ensemble and each
+# parallel job multiplies peak RAM usage; -j 1 prevents OOM on 8 GB machines.
+_NCPU          = 1
 
 _DEMUCS_ENV = {
     **os.environ,
@@ -500,7 +502,7 @@ def process_item(job_id, item):
             [
                 "python", "/home/runner/workspace/artifacts/voicelift/demucs_runner.py",
                 "--two-stems=vocals",
-                "-n", "mdx",
+                "-n", "htdemucs",
                 "--overlap", "0.1",
                 "-j", str(_NCPU),
                 "-o", str(demucs_out_dir),
