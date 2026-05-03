@@ -1215,6 +1215,9 @@ const STRINGS = {
     'history.download':     '⬇ إعادة التحميل',
     'drag.hint':            'اسحب لإعادة الترتيب',
     'cancel.title':         'إلغاء',
+    'eta.min':              'د',
+    'eta.hr':               'س',
+    'status.waiting':       'في الانتظار…',
   },
   en: {
     'status.queued':        'Waiting in queue',
@@ -1255,6 +1258,9 @@ const STRINGS = {
     'history.download':     '⬇ Download Again',
     'drag.hint':            'Drag to reorder',
     'cancel.title':         'Cancel',
+    'eta.min':              'min',
+    'eta.hr':               'hr',
+    'status.waiting':       'Waiting…',
   },
 };
 
@@ -1652,7 +1658,7 @@ function buildJobCard(item) {
     <div class="job-progress-area">
       <div class="progress-label">
         <div class="dot"></div>
-        <span class="status-text">في الانتظار…</span>
+        <span class="status-text">${T('status.waiting')}</span>
       </div>
       <div class="progress-bar-track">
         <div class="progress-bar-fill" style="width:0%"></div>
@@ -1698,7 +1704,10 @@ function startPolling(jobId) {
         const s = getLocalStats();
         const avgSecs = s.avgSongTime || 150;
         const etaMins = Math.max(1, Math.round((myPos * avgSecs) / 60));
-        const etaText = myPos > 0 ? ` — ~${etaMins} د` : '';
+        const etaDisplay = etaMins >= 60
+          ? `~${(etaMins / 60).toFixed(1)} ${T('eta.hr')}`
+          : `~${etaMins} ${T('eta.min')}`;
+        const etaText = myPos > 0 ? ` — ${etaDisplay}` : '';
         statusText.textContent = `${T('status.queued')}${etaText}`;
         card.classList.remove('is-active');
         scheduleNext('queued');
@@ -1860,7 +1869,7 @@ async function retryJob(jobId, itemId) {
     <div class="job-progress-area">
       <div class="progress-label">
         <div class="dot"></div>
-        <span class="status-text">في الانتظار…</span>
+        <span class="status-text">${T('status.waiting')}</span>
       </div>
       <div class="progress-bar-track">
         <div class="progress-bar-fill" style="width:0%"></div>
