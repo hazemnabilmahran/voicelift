@@ -309,10 +309,17 @@ def download_file(job_id):
     return send_file(output_file, mimetype=mimetype, as_attachment=True, download_name=dl_name)
 
 
-@app.route("/download-zip", methods=["POST"])
+@app.route("/download-zip", methods=["GET", "POST"])
 def download_zip():
-    """Pack all requested done jobs into a single ZIP and stream it back."""
-    job_ids = (request.json or {}).get("job_ids", [])
+    """Pack all requested done jobs into a single ZIP and stream it back.
+    GET  ?jobs=id1,id2,id3
+    POST JSON {job_ids: [...]}
+    """
+    if request.method == "GET":
+        jobs_param = request.args.get("jobs", "")
+        job_ids = [j.strip() for j in jobs_param.split(",") if j.strip()]
+    else:
+        job_ids = (request.json or {}).get("job_ids", [])
 
     buf = io.BytesIO()
     seen_names = {}   # handle duplicate titles gracefully

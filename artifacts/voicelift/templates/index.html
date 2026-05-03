@@ -1581,7 +1581,7 @@ function startConfirmedProcess() {
 }
 
 // ─── Download All as ZIP (single request, one file) ──────────
-async function downloadAllZip() {
+function downloadAllZip() {
   const doneJobs = Object.entries(jobMap)
     .filter(([, j]) => j.card.classList.contains('is-done'));
   if (!doneJobs.length) return;
@@ -1590,30 +1590,13 @@ async function downloadAllZip() {
   btn.disabled = true;
   btn.textContent = T('zip.preparing');
 
-  try {
-    const jobIds = doneJobs.map(([jobId]) => jobId);
-    const resp = await fetch('/download-zip', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ job_ids: jobIds }),
-    });
-    if (!resp.ok) throw new Error('Server error');
-    const blob = await resp.blob();
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'VoiceLift_Vocals.zip';
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 10000);
-    btn.textContent = T('zip.done');
-    setTimeout(() => { btn.textContent = T('zip.btn'); btn.disabled = false; }, 3000);
-  } catch (e) {
-    btn.textContent = T('zip.btn');
-    btn.disabled = false;
-    alert(T('err.zip'));
-  }
+  const ids = doneJobs.map(([jobId]) => jobId).join(',');
+  const url = '/download-zip?jobs=' + encodeURIComponent(ids);
+  try { window.top.location.href = url; }
+  catch (_) { window.open(url, '_blank'); }
+
+  btn.textContent = T('zip.done');
+  setTimeout(() => { btn.textContent = T('zip.btn'); btn.disabled = false; }, 3000);
 }
 
 // ─── Section 3: Queue ─────────────────────────────────────────
@@ -1885,16 +1868,14 @@ function startPolling(jobId) {
 // the "⬇ Download" button on the card (which serves as a manual fallback).
 
 function triggerDownload(jobId, title, ext) {
-  const filename = (title || 'vocals').replace(/[/\\:*?"<>|]/g, '_') + (ext || '.mp3');
-  const a = document.createElement('a');
-  a.href = '/download/' + jobId + '?t=' + Date.now();
-  a.download = filename;
-  a.style.cssText = 'display:none;position:absolute;left:-9999px;';
-  document.body.appendChild(a);
-  a.click();
-  setTimeout(function() {
-    try { document.body.removeChild(a); } catch (_) {}
-  }, 1000);
+  // Use window.top to escape iframe download restrictions
+  const url = '/download/' + jobId + '?t=' + Date.now();
+  try {
+    window.top.location.href = url;
+  } catch (_) {
+    // Cross-origin fallback: open in new tab
+    window.open(url, '_blank');
+  }
 }
 
 // ─── Floating bar: shows as soon as the first song is ready ──────────────────
@@ -1914,34 +1895,18 @@ function updateFloatBar() {
   }
 }
 
-async function floatDownloadReady() {
+function floatDownloadReady() {
   const btn = document.getElementById('floatDlBtn');
   const ar  = document.documentElement.lang === 'ar';
-  btn.disabled = true;
-  btn.textContent = ar ? '⏳ جارٍ التحضير…' : '⏳ Preparing…';
   const doneJobs = Object.entries(jobMap)
     .filter(([, j]) => j.card.classList.contains('is-done'));
-  if (!doneJobs.length) { btn.disabled = false; updateFloatBar(); return; }
-  try {
-    const jobIds = doneJobs.map(([jid]) => jid);
-    const resp = await fetch('/download-zip', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ job_ids: jobIds }),
-    });
-    if (!resp.ok) throw new Error('Server error');
-    const blob = await resp.blob();
-    const url  = URL.createObjectURL(blob);
-    const a    = document.createElement('a');
-    a.href = url; a.download = 'VoiceLift_Vocals.zip';
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 10000);
-    btn.textContent = ar ? '✅ تم!' : '✅ Done!';
-    setTimeout(() => { btn.disabled = false; updateFloatBar(); }, 2500);
-  } catch (e) {
-    btn.disabled = false; updateFloatBar();
-    alert(T('err.zip'));
-  }
+  if (!doneJobs.length) return;
+  const ids = doneJobs.map(([jid]) => jid).join(',');
+  const url = '/download-zip?jobs=' + encodeURIComponent(ids);
+  btn.textContent = ar ? '✅ جارٍ التحميل…' : '✅ Downloading…';
+  try { window.top.location.href = url; }
+  catch (_) { window.open(url, '_blank'); }
+  setTimeout(() => { btn.disabled = false; updateFloatBar(); }, 3000);
 }
 
 function checkAllDone() {
