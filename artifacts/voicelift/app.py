@@ -12,7 +12,7 @@ import re
 import queue as queue_module
 import urllib.request
 from pathlib import Path
-from flask import Flask, request, jsonify, send_file, render_template
+from flask import Flask, request, jsonify, send_file, render_template, Response
 from flask_cors import CORS
 import yt_dlp
 from mutagen.id3 import ID3, TIT2, TPE1, TALB, APIC, ID3NoHeaderError
@@ -321,6 +321,70 @@ def get_status(job_id):
         "error": job.get("error"),
     })
 
+def _serve_audio_range(filepath, mimetype):
+    """Serve an audio file with full HTTP Range support.
+
+    The browser MUST receive Accept-Ranges + Content-Length on the first
+    response (or a proper 206) before it can display duration or seek.
+    Flask's send_file does not implement this — so we do it manually.
+    """
+    file_size = os.path.getsize(filepath)
+    range_header = request.headers.get("Range", "")
+
+    if range_header:
+        # Parse "bytes=start-end" (end is optional)
+        byte_range = range_header.strip().replace("bytes=", "")
+        parts = byte_range.split("-")
+        start = int(parts[0]) if parts[0] else 0
+        end   = int(parts[1]) if len(parts) > 1 and parts[1] else file_size - 1
+        end   = min(end, file_size - 1)
+        length = end - start + 1
+
+        def generate_chunk():
+            with open(filepath, "rb") as f:
+                f.seek(start)
+                remaining = length
+                while remaining > 0:
+                    chunk = f.read(min(65536, remaining))
+                    if not chunk:
+                        break
+                    remaining -= len(chunk)
+                    yield chunk
+
+        return Response(
+            generate_chunk(),
+            status=206,
+            mimetype=mimetype,
+            headers={
+                "Content-Range":  f"bytes {start}-{end}/{file_size}",
+                "Accept-Ranges":  "bytes",
+                "Content-Length": str(length),
+                "Cache-Control":  "no-cache",
+            },
+        )
+    else:
+        # Non-range request — send full file but advertise range support
+        # so the browser immediately knows it can seek + compute duration.
+        def generate_full():
+            with open(filepath, "rb") as f:
+                while True:
+                    chunk = f.read(65536)
+                    if not chunk:
+                        break
+                    yield chunk
+
+        return Response(
+            generate_full(),
+            status=200,
+            mimetype=mimetype,
+            headers={
+                "Accept-Ranges":  "bytes",
+                "Content-Length": str(file_size),
+                "Cache-Control":  "no-cache",
+            },
+        )
+
+
 @app.route("/download/<job_id>", methods=["GET"])
 def download_file(job_id):
     with jobs_lock:
@@ -351,8 +415,13 @@ def download_file(job_id):
     mimetype = "audio/wav" if ext == ".wav" else "audio/mpeg"
     dl_name = f"{sanitize_filename(title)}{ext}"
     preview = request.args.get("preview") == "1"
+
+    if preview:
+        # Range-aware streaming — required for <audio> duration + seeking
+        return _serve_audio_range(output_file, mimetype)
+
     return send_file(output_file, mimetype=mimetype,
-                     as_attachment=not preview, download_name=dl_name)
+                     as_attachment=True, download_name=dl_name)
 
 
 @app.route("/download-zip", methods=["GET", "POST"])
