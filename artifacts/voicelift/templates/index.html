@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>VoiceLift — استخراج الصوت</title>
+  <title>StemSplit — استخراج الصوت</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%230f0f0f'/><path fill='%2322c55e' d='M16 4a4 4 0 0 1 4 4v5a4 4 0 0 1-8 0V8a4 4 0 0 1 4-4zm-6.5 9.5a.5.5 0 0 1 .5.5 6 6 0 0 0 12 0 .5.5 0 0 1 1 0 7 7 0 0 1-6.5 6.97V23h2a.5.5 0 0 1 0 1h-5a.5.5 0 0 1 0-1h2v-2.03A7 7 0 0 1 9 14a.5.5 0 0 1 .5-.5z'/></svg>">
   <meta name="theme-color" content="#22c55e" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -799,6 +799,83 @@
     .drag-handle:active { cursor: grabbing; }
     .song-card.drag-over { border-color: var(--accent) !important; background: var(--accent-dim) !important; }
     .song-card.dragging { opacity: 0.4; }
+
+    /* ─── Guide Button ───────────────────────── */
+    .guide-btn {
+      display: flex; align-items: center; gap: 6px;
+      background: transparent;
+      border: 1px solid var(--border); color: var(--muted);
+      border-radius: 8px; padding: 6px 12px; font-size: 13px; font-weight: 500;
+      cursor: pointer; transition: color 0.2s, border-color 0.2s, background 0.2s;
+    }
+    .guide-btn:hover { color: var(--accent); border-color: var(--accent); background: var(--accent-dim); }
+
+    /* ─── Guide Modal ────────────────────────── */
+    .guide-overlay {
+      position: fixed; inset: 0; z-index: 9999;
+      background: rgba(0,0,0,0.75); backdrop-filter: blur(6px);
+      display: flex; align-items: center; justify-content: center;
+      opacity: 0; pointer-events: none; transition: opacity 0.25s;
+    }
+    .guide-overlay.open { opacity: 1; pointer-events: auto; }
+    .guide-box {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 18px; padding: 32px; max-width: 680px; width: 93%;
+      max-height: 90vh; overflow-y: auto; position: relative;
+      box-shadow: 0 24px 64px rgba(0,0,0,0.6);
+    }
+    .guide-close {
+      position: absolute; top: 16px; inset-inline-end: 16px;
+      background: var(--surface2); border: 1px solid var(--border);
+      color: var(--muted); border-radius: 8px; width: 32px; height: 32px;
+      cursor: pointer; font-size: 16px; display: flex; align-items: center; justify-content: center;
+      transition: color 0.2s;
+    }
+    .guide-close:hover { color: var(--text); }
+    .guide-tabs {
+      display: flex; gap: 8px; margin-bottom: 24px; flex-wrap: wrap;
+    }
+    .guide-tab {
+      flex: 1; padding: 8px 14px; border-radius: 8px;
+      border: 1px solid var(--border); background: var(--surface2);
+      color: var(--muted); font-size: 13px; font-weight: 500;
+      cursor: pointer; transition: all 0.2s; white-space: nowrap;
+    }
+    .guide-tab.active { background: var(--accent); border-color: var(--accent); color: #000; font-weight: 700; }
+    .guide-tab-pane { display: none; }
+    .guide-tab-pane.active { display: block; }
+    .guide-step-list { list-style: none; }
+    .guide-step-list li {
+      display: flex; gap: 14px; align-items: flex-start;
+      padding: 12px 0; border-bottom: 1px solid var(--border);
+    }
+    .guide-step-list li:last-child { border-bottom: none; }
+    .guide-step-num {
+      flex-shrink: 0; width: 28px; height: 28px; border-radius: 50%;
+      background: var(--accent-dim); border: 1px solid var(--accent);
+      color: var(--accent); font-size: 13px; font-weight: 700;
+      display: flex; align-items: center; justify-content: center;
+      margin-top: 2px;
+    }
+    .guide-step-text strong { display: block; color: var(--text); font-size: 14px; margin-bottom: 2px; }
+    .guide-step-text span { color: var(--muted); font-size: 13px; line-height: 1.5; }
+    .guide-note {
+      margin-top: 18px; padding: 12px 16px; border-radius: 10px;
+      background: var(--accent-dim); border: 1px solid rgba(34,197,94,0.25);
+      color: var(--muted); font-size: 13px; line-height: 1.6;
+    }
+    .guide-note strong { color: var(--accent); }
+    .guide-service-link {
+      display: inline-block; margin-top: 6px;
+      color: var(--accent); font-weight: 600; text-decoration: none; font-size: 13px;
+    }
+    .guide-service-link:hover { text-decoration: underline; }
+    .guide-heading { font-size: 18px; font-weight: 700; color: var(--text); margin-bottom: 16px; }
+    .guide-section-title {
+      font-size: 13px; font-weight: 700; color: var(--accent);
+      text-transform: uppercase; letter-spacing: 0.06em; margin: 20px 0 10px;
+    }
+    .guide-divider { border: none; border-top: 1px solid var(--border); margin: 20px 0; }
   </style>
 </head>
 <body>
@@ -807,8 +884,12 @@
   <div class="logo-icon">
     <svg viewBox="0 0 24 24"><path d="M12 3a4 4 0 0 1 4 4v5a4 4 0 0 1-8 0V7a4 4 0 0 1 4-4zm-6.5 9a.5.5 0 0 1 .5.5 6 6 0 0 0 12 0 .5.5 0 0 1 1 0 7 7 0 0 1-6.5 6.97V21h2a.5.5 0 0 1 0 1h-5a.5.5 0 0 1 0-1h2v-1.53A7 7 0 0 1 5 12.5a.5.5 0 0 1 .5-.5z"/></svg>
   </div>
-  <div class="logo-text">Voice<span>Lift</span></div>
+  <div class="logo-text">Stem<span>Split</span></div>
   <div class="header-actions">
+    <button class="guide-btn" onclick="openGuideModal()" title="How to Use / كيف تستخدم">
+      <svg viewBox="0 0 20 20" fill="currentColor" width="16" height="16"><path fill-rule="evenodd" d="M18 10A8 8 0 1 1 2 10a8 8 0 0 1 16 0zm-8-3a1 1 0 0 0-.867.5 1 1 0 1 1-1.731-1A3 3 0 0 1 13 10a3.001 3.001 0 0 1-2 2.83V13a1 1 0 1 1-2 0v-1a1 1 0 0 1 1-1 1 1 0 1 0 0-2 1 1 0 0 0-1 1 1 1 0 1 1-2 0 3 3 0 0 1 3-3zm0 8a1 1 0 1 0 0-2 1 1 0 0 0 0 2z" clip-rule="evenodd"/></svg>
+      <span id="guideBtnLabel">دليل الاستخدام</span>
+    </button>
     <button id="langToggle" class="lang-btn" onclick="setLang(currentLang === 'ar' ? 'en' : 'ar')" title="Language / اللغة">EN</button>
     <button class="theme-toggle" id="themeToggle" onclick="toggleTheme()" title="Toggle light/dark mode">🌙</button>
   </div>
@@ -831,7 +912,7 @@
           <polyline points="34,1 44,7 34,13" stroke="#22c55e" stroke-width="2" fill="none" stroke-linejoin="round"/>
         </svg>
       </div>
-      <span>VoiceLift</span>
+      <span>StemSplit</span>
     </div>
 
     <!-- Clean vocals waveform -->
@@ -839,7 +920,7 @@
   </div>
 
   <h1>الموسيقى خارج.<br><span class="green">الصوت داخل.</span></h1>
-  <p>أزل الموسيقى من أي أغنية على يوتيوب أو سبوتيفاي — فوراً.</p>
+  <p>أزل الموسيقى من أي أغنية على يوتيوب أو يوتيوب ميوزيك — فوراً.</p>
   <a href="#app" class="hero-cta">جرّب الآن ←</a>
 </section>
 
@@ -854,7 +935,7 @@
       <div class="step-num">1</div>
       <div class="step-icon">🔗</div>
       <h3>الصق رابط</h3>
-      <p>ضع أي رابط من يوتيوب أو يوتيوب ميوزيك أو سبوتيفاي — أغنية واحدة أو قائمة كاملة.</p>
+      <p>ضع أي رابط من يوتيوب أو يوتيوب ميوزيك — أغنية واحدة أو قائمة كاملة (حتى 400 أغنية).</p>
     </div>
     <div class="step observe-animate" style="transition-delay:0.1s">
       <div class="step-num">2</div>
@@ -1076,8 +1157,186 @@
   </div>
 </div>
 
+<!-- ═══════════════════════════════════════════
+     GUIDE MODAL
+═══════════════════════════════════════════ -->
+<div class="guide-overlay" id="guideModal" onclick="handleGuideOverlayClick(event)">
+  <div class="guide-box">
+    <button class="guide-close" onclick="closeGuideModal()">✕</button>
+
+    <!-- Tabs -->
+    <div class="guide-tabs">
+      <button class="guide-tab active" id="guideTab0" onclick="switchGuideTab(0)">
+        <span class="g-ar">كيف تستخدم StemSplit</span><span class="g-en" style="display:none">How to Use StemSplit</span>
+      </button>
+      <button class="guide-tab" id="guideTab1" onclick="switchGuideTab(1)">
+        <span class="g-ar">تحويل Spotify → YouTube Music</span><span class="g-en" style="display:none">Spotify → YouTube Music</span>
+      </button>
+    </div>
+
+    <!-- Tab 0: How to Use -->
+    <div class="guide-tab-pane active" id="guidePane0">
+      <!-- Arabic -->
+      <div class="g-ar">
+        <div class="guide-heading">كيف تستخدم StemSplit</div>
+        <ul class="guide-step-list">
+          <li>
+            <div class="guide-step-num">1</div>
+            <div class="guide-step-text">
+              <strong>الصق رابط يوتيوب أو يوتيوب ميوزيك</strong>
+              <span>يمكنك لصق رابط أغنية واحدة، أو رابط قائمة تشغيل كاملة (Playlist). الحد الأقصى 400 أغنية في المرة الواحدة.</span>
+            </div>
+          </li>
+          <li>
+            <div class="guide-step-num">2</div>
+            <div class="guide-step-text">
+              <strong>انقر "بحث" لتحميل قائمة الأغاني</strong>
+              <span>ستظهر الأغاني مع صورها وأسمائها. انتظر بضع ثوانٍ حتى تكتمل القائمة.</span>
+            </div>
+          </li>
+          <li>
+            <div class="guide-step-num">3</div>
+            <div class="guide-step-text">
+              <strong>اختر الأغاني التي تريدها</strong>
+              <span>انقر على الأغنية لتحديدها أو إلغاء تحديدها. استخدم "تحديد الكل" أو "اختيار دُفعة" لتحديد مجموعة منها دفعة واحدة.</span>
+            </div>
+          </li>
+          <li>
+            <div class="guide-step-num">4</div>
+            <div class="guide-step-text">
+              <strong>انقر "إزالة الموسيقى من المحدد"</strong>
+              <span>ستبدأ المعالجة فوراً. كل أغنية تمر بمرحلتين: تحميل ثم إزالة الموسيقى بالذكاء الاصطناعي.</span>
+            </div>
+          </li>
+          <li>
+            <div class="guide-step-num">5</div>
+            <div class="guide-step-text">
+              <strong>حمّل الصوت النقي</strong>
+              <span>فور انتهاء كل أغنية، يُحمَّل ملف الصوت تلقائياً إلى جهازك. يمكنك أيضاً تحميل كل شيء كملف ZIP واحد.</span>
+            </div>
+          </li>
+        </ul>
+        <div class="guide-note">
+          <strong>⏱ وقت المعالجة:</strong> تستغرق كل أغنية من 1 إلى 3 دقائق حسب طولها. 250 أغنية ≈ 2.5 ساعة، 400 أغنية ≈ 6 ساعات. التطبيق يعالج 3 أغانٍ في نفس الوقت لتوفير الوقت.
+        </div>
+        <div class="guide-note" style="margin-top:10px">
+          <strong>💡 نصيحة:</strong> إذا كانت قائمتك أكبر من 400 أغنية، استخدم "اختيار دُفعة" لتقسيمها ومعالجتها على دفعات.
+        </div>
+      </div>
+      <!-- English -->
+      <div class="g-en" style="display:none">
+        <div class="guide-heading">How to Use StemSplit</div>
+        <ul class="guide-step-list">
+          <li>
+            <div class="guide-step-num">1</div>
+            <div class="guide-step-text">
+              <strong>Paste a YouTube or YouTube Music link</strong>
+              <span>Works with single songs or full playlists. Maximum 400 songs per processing batch.</span>
+            </div>
+          </li>
+          <li>
+            <div class="guide-step-num">2</div>
+            <div class="guide-step-text">
+              <strong>Click "Load" to fetch the song list</strong>
+              <span>Songs appear with thumbnails and titles. For big playlists, this may take a few seconds.</span>
+            </div>
+          </li>
+          <li>
+            <div class="guide-step-num">3</div>
+            <div class="guide-step-text">
+              <strong>Select the songs you want</strong>
+              <span>Click any song to toggle it. Use "Select All" or "Batch Select" to pick a range at once.</span>
+            </div>
+          </li>
+          <li>
+            <div class="guide-step-num">4</div>
+            <div class="guide-step-text">
+              <strong>Click "Remove Music from Selected"</strong>
+              <span>Processing starts immediately. Each song is downloaded then run through AI music removal (Demucs).</span>
+            </div>
+          </li>
+          <li>
+            <div class="guide-step-num">5</div>
+            <div class="guide-step-text">
+              <strong>Download your clean vocals</strong>
+              <span>Each file downloads automatically as it finishes. Or wait for all to complete and grab the ZIP.</span>
+            </div>
+          </li>
+        </ul>
+        <div class="guide-note">
+          <strong>⏱ Processing time:</strong> Each song takes 1–3 minutes depending on length. 250 songs ≈ 2.5 hrs, 400 songs ≈ 6 hrs. The app processes 3 songs in parallel to save time.
+        </div>
+        <div class="guide-note" style="margin-top:10px">
+          <strong>💡 Tip:</strong> If your playlist has more than 400 songs, use "Batch Select" to split it into groups and process them in rounds.
+        </div>
+      </div>
+    </div>
+
+    <!-- Tab 1: Spotify → YouTube Music -->
+    <div class="guide-tab-pane" id="guidePane1">
+      <!-- Arabic -->
+      <div class="g-ar">
+        <div class="guide-heading">كيف تحوّل قائمة Spotify إلى YouTube Music</div>
+        <p style="color:var(--muted);font-size:13px;margin-bottom:16px">
+          StemSplit يعمل مع روابط يوتيوب ويوتيوب ميوزيك فقط. إذا كانت قائمتك على سبوتيفاي، اتبع الخطوات التالية لتحويلها أولاً.
+        </p>
+
+        <div class="guide-section-title">الطريقة 1 — TuneMyMusic (مجانية، الأسهل)</div>
+        <ul class="guide-step-list">
+          <li><div class="guide-step-num">1</div><div class="guide-step-text"><strong>افتح TuneMyMusic</strong><span>اذهب إلى <a href="https://www.tunemymusic.com" target="_blank" class="guide-service-link">tunemymusic.com</a> ← انقر "لنبدأ".</span></div></li>
+          <li><div class="guide-step-num">2</div><div class="guide-step-text"><strong>اختر Spotify كمصدر</strong><span>سجّل الدخول بحساب Spotify وحدّد القائمة التي تريد تحويلها.</span></div></li>
+          <li><div class="guide-step-num">3</div><div class="guide-step-text"><strong>اختر YouTube Music كوجهة</strong><span>سجّل الدخول بحساب Google وابدأ التحويل. يستغرق أقل من دقيقة عادةً.</span></div></li>
+          <li><div class="guide-step-num">4</div><div class="guide-step-text"><strong>افتح القائمة في YouTube Music</strong><span>اذهب إلى <a href="https://music.youtube.com/library/playlists" target="_blank" class="guide-service-link">music.youtube.com</a> ← انسخ رابط القائمة الجديدة.</span></div></li>
+          <li><div class="guide-step-num">5</div><div class="guide-step-text"><strong>الصق الرابط في StemSplit</strong><span>الصق رابط القائمة في حقل البحث واضغط "بحث" — هذا كل شيء!</span></div></li>
+        </ul>
+
+        <hr class="guide-divider">
+        <div class="guide-section-title">الطريقة 2 — Soundiiz</div>
+        <ul class="guide-step-list">
+          <li><div class="guide-step-num">1</div><div class="guide-step-text"><strong>افتح Soundiiz</strong><span><a href="https://soundiiz.com" target="_blank" class="guide-service-link">soundiiz.com</a> ← أنشئ حساباً مجانياً.</span></div></li>
+          <li><div class="guide-step-num">2</div><div class="guide-step-text"><strong>اربط Spotify و YouTube Music</strong><span>من لوحة التحكم، اختر Spotify → YouTube Music ثم حدد القائمة.</span></div></li>
+          <li><div class="guide-step-num">3</div><div class="guide-step-text"><strong>انسخ رابط YouTube Music والصقه هنا</strong><span>انتهى — يمكنك الآن استخدامه في StemSplit.</span></div></li>
+        </ul>
+
+        <div class="guide-note">
+          <strong>⚠️ ملاحظة:</strong> بعض الأغاني قد لا تُوجد على YouTube Music أو تظهر بنسخة مختلفة. الخدمتان أعلاه مجانيتان للقوائم الصغيرة.
+        </div>
+      </div>
+      <!-- English -->
+      <div class="g-en" style="display:none">
+        <div class="guide-heading">Convert a Spotify Playlist to YouTube Music</div>
+        <p style="color:var(--muted);font-size:13px;margin-bottom:16px">
+          StemSplit works with YouTube and YouTube Music links only. If your playlist is on Spotify, use one of these free tools to convert it first.
+        </p>
+
+        <div class="guide-section-title">Method 1 — TuneMyMusic (Free, Easiest)</div>
+        <ul class="guide-step-list">
+          <li><div class="guide-step-num">1</div><div class="guide-step-text"><strong>Open TuneMyMusic</strong><span>Go to <a href="https://www.tunemymusic.com" target="_blank" class="guide-service-link">tunemymusic.com</a> → click "Let's start".</span></div></li>
+          <li><div class="guide-step-num">2</div><div class="guide-step-text"><strong>Choose Spotify as the source</strong><span>Log in with Spotify and select the playlist you want to convert.</span></div></li>
+          <li><div class="guide-step-num">3</div><div class="guide-step-text"><strong>Choose YouTube Music as the destination</strong><span>Log in with your Google account and start the transfer. Usually takes under a minute.</span></div></li>
+          <li><div class="guide-step-num">4</div><div class="guide-step-text"><strong>Open the playlist in YouTube Music</strong><span>Go to <a href="https://music.youtube.com/library/playlists" target="_blank" class="guide-service-link">music.youtube.com</a> → copy the new playlist's link.</span></div></li>
+          <li><div class="guide-step-num">5</div><div class="guide-step-text"><strong>Paste the link into StemSplit</strong><span>Drop it in the search box and hit "Load" — that's it!</span></div></li>
+        </ul>
+
+        <hr class="guide-divider">
+        <div class="guide-section-title">Method 2 — Soundiiz</div>
+        <ul class="guide-step-list">
+          <li><div class="guide-step-num">1</div><div class="guide-step-text"><strong>Open Soundiiz</strong><span><a href="https://soundiiz.com" target="_blank" class="guide-service-link">soundiiz.com</a> → create a free account.</span></div></li>
+          <li><div class="guide-step-num">2</div><div class="guide-step-text"><strong>Connect Spotify and YouTube Music</strong><span>From the dashboard, select Spotify → YouTube Music and pick your playlist.</span></div></li>
+          <li><div class="guide-step-num">3</div><div class="guide-step-text"><strong>Copy the YouTube Music link and paste it here</strong><span>Done — ready to use in StemSplit.</span></div></li>
+        </ul>
+
+        <div class="guide-note">
+          <strong>⚠️ Note:</strong> Some songs may not be available on YouTube Music or may appear as different versions. Both tools above are free for small playlists.
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
 <footer>
-  VoiceLift &mdash; صُنع للمبدعين وعشاق الموسيقى.
+  StemSplit &mdash; صُنع للمبدعين وعشاق الموسيقى.
 </footer>
 
 <script>
@@ -1283,7 +1542,7 @@ const STRINGS = {
     'btn.download':         '⬇ تحميل',
     'btn.retry':            'إعادة المحاولة',
     'err.generic':          'حدث خطأ.',
-    'notify.title':         'VoiceLift — تم!',
+    'notify.title':         'StemSplit — تم!',
     'notify.body':          '— الصوت جاهز للتحميل.',
     'no.songs':             'لا توجد أغاني محددة',
     'songs.selected':       n => `${n} ${n === 1 ? 'أغنية محددة' : 'أغاني محددة'}`,
@@ -1326,7 +1585,7 @@ const STRINGS = {
     'btn.download':         '⬇ Download',
     'btn.retry':            'Retry',
     'err.generic':          'An error occurred.',
-    'notify.title':         'VoiceLift — Done!',
+    'notify.title':         'StemSplit — Done!',
     'notify.body':          '— vocals are ready to download.',
     'no.songs':             'No songs selected',
     'songs.selected':       n => `${n} song${n !== 1 ? 's' : ''} selected`,
@@ -1379,9 +1638,10 @@ function applyLang(lang) {
   document.documentElement.lang = lang;
   document.documentElement.dir = ar ? 'rtl' : 'ltr';
   document.body.style.fontFamily = ar ? "'Cairo','Inter',sans-serif" : "'Inter',sans-serif";
-  document.title = ar ? 'VoiceLift — استخراج الصوت' : 'VoiceLift — Extract Vocals';
+  document.title = ar ? 'StemSplit — استخراج الصوت' : 'StemSplit — Extract Vocals';
   const lg = document.getElementById('langToggle');
   if (lg) lg.textContent = ar ? 'EN' : 'ع';
+  applyGuideLang(lang);
 
   // Hero
   const heroH1 = document.querySelector('.hero h1');
@@ -1479,7 +1739,7 @@ function applyLang(lang) {
   const msBtn = document.querySelector('.btn-start');
   if (msBtn) msBtn.textContent = ar ? 'بدء المعالجة' : 'Start Processing';
   const footer = document.querySelector('footer');
-  if (footer) footer.textContent = ar ? 'VoiceLift — صُنع للمبدعين وعشاق الموسيقى.' : 'VoiceLift — Built for creators, podcasters, and music lovers.';
+  if (footer) footer.textContent = ar ? 'StemSplit — صُنع للمبدعين وعشاق الموسيقى.' : 'StemSplit — Built for creators, podcasters, and music lovers.';
 
   renderHistory();
   if (typeof selectedIds !== 'undefined') updateProcessBtn();
@@ -1701,6 +1961,13 @@ let downloadsAllowed = false;
 function showConfirmModal() {
   const selected = resolvedItems.filter(i => selectedIds.has(i.id));
   if (!selected.length) return;
+  if (selected.length > 400) {
+    const ar = currentLang === 'ar';
+    showError(ar
+      ? 'الحد الأقصى 400 أغنية في المرة الواحدة. استخدم "اختيار دُفعة" لتقسيم القائمة.'
+      : 'Maximum 400 songs per batch. Use "Batch Select" to split the playlist into groups.');
+    return;
+  }
   document.getElementById('confirmModal').classList.add('open');
 }
 
@@ -2024,7 +2291,7 @@ async function downloadZip(url, btn) {
     const blob = await res.blob();
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = 'VoiceLift_Vocals.zip';
+    a.download = 'StemSplit_Vocals.zip';
     document.body.appendChild(a);
     a.click();
     setTimeout(() => { URL.revokeObjectURL(a.href); document.body.removeChild(a); }, 1000);
@@ -2287,6 +2554,45 @@ async function flushBatchNow() {
 }
 
 // startBatchPolling() is called inside processSelected when the queue starts
+
+// ─── Guide Modal ──────────────────────────────────────────────
+let _guideTabIdx = 0;
+
+function openGuideModal() {
+  applyGuideLang(currentLang);
+  document.getElementById('guideModal').classList.add('open');
+}
+
+function closeGuideModal() {
+  document.getElementById('guideModal').classList.remove('open');
+}
+
+function handleGuideOverlayClick(e) {
+  if (e.target === document.getElementById('guideModal')) closeGuideModal();
+}
+
+function switchGuideTab(idx) {
+  _guideTabIdx = idx;
+  [0, 1].forEach(i => {
+    document.getElementById('guideTab' + i).classList.toggle('active', i === idx);
+    document.getElementById('guidePane' + i).classList.toggle('active', i === idx);
+  });
+}
+
+function applyGuideLang(lang) {
+  const ar = lang === 'ar';
+  document.querySelectorAll('.g-ar').forEach(el => el.style.display = ar ? '' : 'none');
+  document.querySelectorAll('.g-en').forEach(el => el.style.display = ar ? 'none' : '');
+  const guideBtn = document.getElementById('guideBtnLabel');
+  if (guideBtn) guideBtn.textContent = ar ? 'دليل الاستخدام' : 'Guide';
+}
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    closeGuideModal();
+    closeConfirmModal();
+  }
+});
 </script>
 </body>
 </html>

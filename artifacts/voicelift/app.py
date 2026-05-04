@@ -21,7 +21,7 @@ app = Flask(__name__)
 CORS(app)
 
 PORT = int(os.environ.get("PORT", 5000))
-BASE_DIR = Path("/tmp/voicelift")
+BASE_DIR = Path("/tmp/stemsplit")
 INPUT_DIR = BASE_DIR / "input"
 OUTPUT_DIR = BASE_DIR / "output"
 STATS_FILE = BASE_DIR / "stats.json"
@@ -210,12 +210,16 @@ def resolve_youtube(url, url_type):
         })
 
 
+MAX_SONGS_PER_BATCH = 400
+
 @app.route("/process", methods=["POST"])
 def process():
     data = request.get_json()
     items = (data or {}).get("items", [])
     if not items:
         return jsonify({"error": "No items provided"}), 400
+    if len(items) > MAX_SONGS_PER_BATCH:
+        return jsonify({"error": f"Too many songs. Maximum is {MAX_SONGS_PER_BATCH} per batch."}), 400
 
     job_results = []
     for item in items:
@@ -399,7 +403,7 @@ def get_waveform(job_id):
 
 
 # ─── 2 parallel songs (htdemucs uses ~1.5 GB each, safe on 8 GB machines) ─────
-MAX_WORKERS    = 2
+MAX_WORKERS    = 3
 _TOTAL_CPU     = os.cpu_count() or 4
 # -j controls RAM-expensive chunk parallelism inside Demucs → keep at 1
 # Torch threads: give each worker half the cores for actual compute speed
