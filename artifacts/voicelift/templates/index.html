@@ -2145,6 +2145,9 @@ function startConfirmedProcess() {
 
 // ─── Download All as ZIP — now handled via plain <a href> in checkAllDone ──────
 
+// ─── Blob cache: jobId → Blob (filled by preview fetch, reused by download) ──
+const _jobBlobs = new Map();
+
 // ─── Section 3: Queue ─────────────────────────────────────────
 async function processSelected() {
   const selected = resolvedItems.filter(i => selectedIds.has(i.id));
@@ -2354,8 +2357,8 @@ function startPolling(jobId) {
             <button class="btn btn-download" onclick="downloadSong('${jobId}', ${JSON.stringify(dlFilename)})">${T('btn.download')}</button>
           </div>`;
 
-        // Load audio as a blob URL — bypasses Range-header proxy issues entirely.
-        // The browser gets a local blob:// URL it can always seek and measure duration on.
+        // Fetch audio as blob — bypasses proxy Range-header issues entirely.
+        // Cache the Blob so the download button can reuse it without a second fetch.
         (async () => {
           try {
             const audioEl = document.getElementById('aud-' + jobId);
@@ -2363,12 +2366,13 @@ function startPolling(jobId) {
             const resp = await fetch('/download/' + jobId + '?preview=1');
             if (!resp.ok) return;
             const blob = await resp.blob();
+            _jobBlobs.set(jobId, blob);  // store for download button
             const blobUrl = URL.createObjectURL(blob);
             audioEl.src = blobUrl;
             audioEl.load();
-            // Revoke after the element has a chance to buffer
+            // Revoke preview blob URL after 2 min (download uses a fresh one from the cache)
             audioEl.addEventListener('canplay', () => {
-              setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
+              setTimeout(() => URL.revokeObjectURL(blobUrl), 120000);
             }, { once: true });
           } catch (_) {}
         })();
@@ -2436,25 +2440,37 @@ function triggerDownload(jobId, title, ext) {
   setTimeout(() => document.body.removeChild(a), 200);
 }
 
-// ─── Manual download button with error feedback ───────────────────────────────
+// ─── Manual download button ───────────────────────────────────────────────────
+// Always uses a blob:// URL — works reliably in proxied iframes where
+// anchor clicks with Content-Disposition: attachment may be swallowed.
 async function downloadSong(jobId, filename) {
-  const url = '/download/' + jobId + '?t=' + Date.now();
+  const ar = document.documentElement.lang === 'ar';
   try {
-    const head = await fetch(url, { method: 'HEAD' });
-    if (!head.ok) {
-      const ar = document.documentElement.lang === 'ar';
-      showError(ar
-        ? 'الملف غير متوفر — ربما انتهت صلاحيته. حاول مرة أخرى من البداية.'
-        : 'File not available — it may have expired. Please re-process the song.');
-      return;
+    // Prefer the cached blob from the preview fetch (free — already downloaded)
+    let blob = _jobBlobs.get(jobId);
+    if (!blob) {
+      // Fallback: fetch fresh (e.g. page reloaded after processing)
+      const resp = await fetch('/download/' + jobId);
+      if (!resp.ok) {
+        showError(ar
+          ? 'الملف غير متوفر — ربما انتهت صلاحيته. حاول مرة أخرى من البداية.'
+          : 'File not available — it may have expired. Please re-process the song.');
+        return;
+      }
+      blob = await resp.blob();
     }
-  } catch (_) { /* network hiccup — try downloading anyway */ }
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename || 'vocals.mp3';
-  document.body.appendChild(a);
-  a.click();
-  setTimeout(() => document.body.removeChild(a), 300);
+    const blobUrl = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = blobUrl;
+    a.download = filename || 'vocals.mp3';
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => { URL.revokeObjectURL(blobUrl); document.body.removeChild(a); }, 1000);
+  } catch (_) {
+    showError(ar
+      ? 'فشل التحميل — تحقق من اتصالك وحاول مرة أخرى.'
+      : 'Download failed — check your connection and try again.');
+  }
 }
 
 // ─── ZIP download with error handling ────────────────────────
