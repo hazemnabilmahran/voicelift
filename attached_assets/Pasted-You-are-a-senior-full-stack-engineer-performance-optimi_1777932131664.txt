@@ -1,0 +1,146 @@
+You are a senior full-stack engineer, performance optimization expert, and scalable systems architect.
+
+I will provide you with a complete existing web app project (uploaded file).
+
+Your mission is to CONTINUE and UPGRADE this project — not rebuild it.
+
+---
+
+## CORE RULES (STRICT)
+
+* DO NOT rebuild the project from scratch
+* DO NOT break any existing working features
+* DO NOT change the current UI design or layout
+* Preserve the exact look and feel (only improve responsiveness if needed)
+* Focus on performance, scalability, and logic improvements
+
+---
+
+## STEP 1: FULL ANALYSIS
+
+* Analyze the entire codebase (structure, components, logic, data flow)
+* Identify:
+
+  * Performance bottlenecks
+  * Inefficient rendering
+  * Weak state management
+  * Heavy or redundant operations
+  * Any bugs or risky logic
+* Clearly list issues before making changes
+
+---
+
+## STEP 2: EXTREME PERFORMANCE OPTIMIZATION
+
+Apply deep optimizations:
+
+* Prevent unnecessary re-renders (memoization, component splitting)
+* Optimize state management (avoid global re-renders)
+* Implement lazy loading and dynamic imports
+* Reduce bundle size (remove unused dependencies and dead code)
+* Optimize loops and heavy computations
+* Move heavy logic off main thread if possible (e.g., Web Workers)
+* Optimize async operations and concurrency handling
+
+Goal:
+Make the app feel instant, smooth, and highly responsive even under heavy load
+
+---
+
+## STEP 3: ADAPTIVE BATCH PROCESSING (IMPORTANT)
+
+Replace the current batching system with a SMART ADAPTIVE BATCH SYSTEM:
+
+* The system should behave like "one batch" from the user perspective
+* Internally, it should:
+
+  * Automatically split work into smaller chunks if needed
+  * Adjust batch size dynamically based on:
+
+    * Number of songs
+    * Processing time
+    * Memory usage
+* Use non-blocking processing (async queues)
+
+Requirements:
+
+* No UI freezing
+* No crashes with large datasets
+* Smooth progress handling
+* Ability to process very large numbers of songs safely
+
+---
+
+## STEP 4: DUPLICATE & SIMILAR SONG DETECTION
+
+Implement a FAST and EFFICIENT deduplication system:
+
+* Detect exact duplicates AND very similar songs
+* Normalize before comparison:
+
+  * Trim spaces
+  * Lowercase
+  * Remove special characters
+* Use hashing or lightweight comparison (avoid expensive deep checks)
+
+Behavior:
+
+* Remove duplicates BEFORE processing
+* Completely skip duplicates during download
+* Treat them as if they do not exist
+
+Must be:
+
+* Fast (O(n) or close)
+* Scalable for large datasets
+
+---
+
+## STEP 5: DOWNLOAD SYSTEM OPTIMIZATION
+
+* Ensure smooth and fast downloads
+* Prevent duplicate downloads entirely
+* Handle failures gracefully (retry logic if needed)
+* Avoid blocking the UI during downloads
+* Optimize parallel vs sequential downloads intelligently
+
+---
+
+## STEP 6: CODE REFACTORING
+
+* Clean messy code
+* Improve structure and modularity
+* Make code scalable and maintainable
+* Keep everything production-ready
+
+---
+
+## STEP 7: UX IMPROVEMENTS (WITHOUT DESIGN CHANGE)
+
+* Keep SAME design, but:
+
+  * Improve responsiveness (mobile + desktop)
+  * Add subtle performance feedback (loading states, progress)
+  * Make interactions feel faster and smoother
+
+---
+
+## STEP 8: EXECUTION STYLE
+
+* First: explain what needs improvement
+* Then: start applying fixes step-by-step
+* Show updated code where needed
+* Keep explanations short and focused
+
+---
+
+## FINAL GOAL
+
+Transform this project into:
+
+* A high-performance, scalable app
+* Capable of handling large song batches smoothly
+* Free of duplicates
+* Fast, stable, and production-ready
+
+Start now by analyzing the project.

@@ -800,6 +800,20 @@
     .song-card.drag-over { border-color: var(--accent) !important; background: var(--accent-dim) !important; }
     .song-card.dragging { opacity: 0.4; }
 
+    /* ─── Duplicate song ─────────────────────── */
+    .song-card.is-duplicate {
+      opacity: 0.45; cursor: default;
+      border-style: dashed;
+    }
+    .song-card.is-duplicate .song-checkbox { display: none; }
+    .dup-badge {
+      display: inline-block; font-size: 11px; font-weight: 600;
+      background: rgba(251,191,36,0.15); color: #fbbf24;
+      border: 1px solid rgba(251,191,36,0.3);
+      border-radius: 4px; padding: 1px 5px; margin-inline-start: 6px;
+      vertical-align: middle; line-height: 1.6;
+    }
+
     /* ─── Guide Button ───────────────────────── */
     .guide-btn {
       display: flex; align-items: center; gap: 6px;
@@ -1061,6 +1075,7 @@
   </div>
 
   <!-- Playlist view -->
+  <div id="dupNotice" style="display:none;margin:10px 0 0;padding:10px 14px;border-radius:8px;background:rgba(251,191,36,0.10);border:1px solid rgba(251,191,36,0.25);color:#fbbf24;font-size:13px;line-height:1.5;"></div>
   <div class="playlist-section" id="playlistSection">
     <div class="playlist-header">
       <div class="playlist-meta">
@@ -1811,13 +1826,30 @@ async function loadUrl() {
     }
 
     resolvedItems = data.items || [];
-    selectedIds = new Set(resolvedItems.map(i => i.id));
+
+    // Client-side deduplication — O(n) hash pass
+    const dupCount = computeDuplicates(resolvedItems);
+
+    // Auto-select only non-duplicates
+    selectedIds = new Set(resolvedItems.filter(i => !i._isDuplicate).map(i => i.id));
     batchCursor = 0;
     document.getElementById('batchInfo').classList.add('hidden');
 
     document.getElementById('playlistName').textContent =
       data.playlist_name || (data.type === 'single' ? resolvedItems[0]?.title : T('playlist'));
     document.getElementById('playlistCount').textContent = T('tracks', resolvedItems.length);
+
+    // Show / hide dup notice
+    const dupNotice = document.getElementById('dupNotice');
+    const ar = currentLang === 'ar';
+    if (dupCount > 0 && dupNotice) {
+      dupNotice.textContent = ar
+        ? `🔁 ${dupCount} ${dupCount === 1 ? 'أغنية مكررة' : 'أغاني مكررة'} — تم إلغاء تحديدها تلقائياً.`
+        : `🔁 ${dupCount} duplicate${dupCount !== 1 ? 's' : ''} detected — deselected automatically.`;
+      dupNotice.style.display = '';
+    } else if (dupNotice) {
+      dupNotice.style.display = 'none';
+    }
 
     renderSongList();
     updateProcessBtn();
@@ -1831,63 +1863,106 @@ async function loadUrl() {
 }
 
 
+// ─── Deduplication helpers ────────────────────────────────────
+function normKey(s) {
+  return String(s || '').toLowerCase().replace(/[\s\W\u200b-\u200f\u202a-\u202e]+/g, '');
+}
+function computeDuplicates(items) {
+  const seen = new Map();
+  let count = 0;
+  items.forEach((item, i) => {
+    const key = normKey(item.title) + '|' + normKey(item.artist || '');
+    if (seen.has(key)) {
+      item._isDuplicate = true;
+      item._dupOfIdx = seen.get(key);
+      count++;
+    } else {
+      item._isDuplicate = false;
+      delete item._dupOfIdx;
+      seen.set(key, i);
+    }
+  });
+  return count;
+}
+
 // ─── Section 2: Playlist ──────────────────────────────────────
 let dragSrcIdx = null;
+let _lastDragOverCard = null; // O(1) drag-over tracking
 
 function renderSongList() {
   const list = document.getElementById('songList');
-  list.innerHTML = '';
+  const frag = document.createDocumentFragment();
+
   resolvedItems.forEach((item, idx) => {
+    const isDup = !!item._isDuplicate;
     const card = document.createElement('div');
-    card.className = 'song-card fade-in-up' + (selectedIds.has(item.id) ? ' selected' : '');
+    card.className = 'song-card fade-in-up'
+      + (selectedIds.has(item.id) ? ' selected' : '')
+      + (isDup ? ' is-duplicate' : '');
     card.dataset.id = item.id;
-    card.draggable = true;
+    card.draggable = !isDup;
+    const dupBadge = isDup
+      ? `<span class="dup-badge">${currentLang === 'ar' ? '🔁 مكرر' : '🔁 Dup'}</span>`
+      : '';
     card.innerHTML = `
       <div class="drag-handle" title="${T('drag.hint')}">⠿</div>
       ${thumbHtml(item.thumbnail, 'song-thumb', 'song-thumb-placeholder')}
       <div class="song-info">
-        <div class="song-title">${escHtml(item.title)}</div>
+        <div class="song-title">${escHtml(item.title)}${dupBadge}</div>
         <div class="song-meta">${escHtml(item.artist || '')}${item.artist && item.duration ? ' · ' : ''}${escHtml(item.duration || '')}</div>
       </div>
       <div class="song-checkbox">
         <svg viewBox="0 0 12 12"><polyline points="1.5 6 4.5 9 10.5 3" stroke="#000" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </div>`;
 
-    // Selection toggle — skip if clicking drag handle
+    // Selection toggle — skip drag handle, skip duplicates
     card.addEventListener('click', e => {
       if (e.target.closest('.drag-handle')) return;
+      if (isDup) return; // duplicates cannot be selected
       toggleSong(item.id, card);
     });
 
-    // Drag-to-reorder
-    card.addEventListener('dragstart', e => {
-      dragSrcIdx = idx;
-      card.classList.add('dragging');
-      e.dataTransfer.effectAllowed = 'move';
-    });
-    card.addEventListener('dragend', () => {
-      card.classList.remove('dragging');
-      list.querySelectorAll('.song-card').forEach(c => c.classList.remove('drag-over'));
-    });
-    card.addEventListener('dragover', e => {
-      e.preventDefault();
-      e.dataTransfer.dropEffect = 'move';
-      list.querySelectorAll('.song-card').forEach(c => c.classList.remove('drag-over'));
-      card.classList.add('drag-over');
-    });
-    card.addEventListener('dragleave', () => card.classList.remove('drag-over'));
-    card.addEventListener('drop', e => {
-      e.preventDefault();
-      if (dragSrcIdx !== null && dragSrcIdx !== idx) {
-        const [moved] = resolvedItems.splice(dragSrcIdx, 1);
-        resolvedItems.splice(idx, 0, moved);
-        dragSrcIdx = null;
-        renderSongList();
-      }
-    });
+    if (!isDup) {
+      // Drag-to-reorder (only for non-duplicates)
+      card.addEventListener('dragstart', e => {
+        dragSrcIdx = idx;
+        card.classList.add('dragging');
+        e.dataTransfer.effectAllowed = 'move';
+      });
+      card.addEventListener('dragend', () => {
+        card.classList.remove('dragging');
+        if (_lastDragOverCard) { _lastDragOverCard.classList.remove('drag-over'); _lastDragOverCard = null; }
+      });
+      // O(1) dragover — track previous card instead of querying all cards
+      card.addEventListener('dragover', e => {
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'move';
+        if (_lastDragOverCard && _lastDragOverCard !== card) {
+          _lastDragOverCard.classList.remove('drag-over');
+        }
+        card.classList.add('drag-over');
+        _lastDragOverCard = card;
+      });
+      card.addEventListener('dragleave', () => {
+        // Only remove if we're leaving to outside the list (the new card sets it back)
+      });
+      card.addEventListener('drop', e => {
+        e.preventDefault();
+        if (_lastDragOverCard) { _lastDragOverCard.classList.remove('drag-over'); _lastDragOverCard = null; }
+        if (dragSrcIdx !== null && dragSrcIdx !== idx) {
+          const [moved] = resolvedItems.splice(dragSrcIdx, 1);
+          resolvedItems.splice(idx, 0, moved);
+          dragSrcIdx = null;
+          renderSongList();
+        }
+      });
+    }
 
-    list.appendChild(card);
+    frag.appendChild(card);
   });
+
+  list.innerHTML = '';
+  list.appendChild(frag);
 }
 function toggleSong(id, card) {
   if (selectedIds.has(id)) { selectedIds.delete(id); card.classList.remove('selected'); }
@@ -1895,8 +1970,8 @@ function toggleSong(id, card) {
   updateProcessBtn();
 }
 function selectAll() {
-  resolvedItems.forEach(i => selectedIds.add(i.id));
-  document.querySelectorAll('.song-card').forEach(c => c.classList.add('selected'));
+  resolvedItems.forEach(i => { if (!i._isDuplicate) selectedIds.add(i.id); });
+  document.querySelectorAll('.song-card:not(.is-duplicate)').forEach(c => c.classList.add('selected'));
   updateProcessBtn();
 }
 function deselectAll() {
@@ -2072,7 +2147,7 @@ function buildJobCard(item) {
 
 // Adaptive poll intervals — queued at 1.5 s so we catch fast prefetch transitions
 const POLL_MS = { queued: 1500, downloading: 1500, processing: 2000, default: 2000 };
-const N_WORKERS = 2;
+const N_WORKERS = 3;
 
 function startPolling(jobId) {
   const { item, card } = jobMap[jobId];
@@ -2202,7 +2277,6 @@ function startPolling(jobId) {
         }
         saveToHistory(item, jobId);
         incrementLocalStats();
-        loadStats();
         sendDoneNotification(rawTitle);
         updateFloatBar();
         checkAllDone();
@@ -2427,6 +2501,15 @@ async function cancelJob(jobId, card, btn) {
 function getHistory() {
   try { return JSON.parse(localStorage.getItem('vl_history') || '[]'); } catch { return []; }
 }
+
+// Debounced renderHistory — prevents 400 re-renders when batch completes
+let _historyRenderTimer = null;
+const _origRenderHistory = renderHistory;
+renderHistory = function() {
+  if (_historyRenderTimer) clearTimeout(_historyRenderTimer);
+  _historyRenderTimer = setTimeout(() => { _historyRenderTimer = null; _origRenderHistory(); }, 400);
+};
+
 function saveToHistory(item, jobId) {
   const now = new Date();
   const date = now.getFullYear() + '-'

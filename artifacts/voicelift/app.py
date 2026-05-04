@@ -44,6 +44,26 @@ job_processes_lock = threading.Lock()
 # Single sequential queue — one song at a time
 job_queue = queue_module.Queue()
 
+# ── Global thread pool for thumbnail fetching (reused, not leaked) ────────────
+_thumb_pool = concurrent.futures.ThreadPoolExecutor(max_workers=6, thread_name_prefix="thumb")
+
+# ── Centralized deferred-cleanup queue — ONE thread, not one per job ──────────
+_cleanup_queue = queue_module.Queue()
+
+def _cleanup_worker():
+    """Single long-running thread that handles all deferred file cleanup."""
+    while True:
+        job_id, out_dir, delay = _cleanup_queue.get()
+        try:
+            time.sleep(delay)
+            shutil.rmtree(str(out_dir), ignore_errors=True)
+            with jobs_lock:
+                jobs.pop(job_id, None)
+        except Exception:
+            pass
+        finally:
+            _cleanup_queue.task_done()
+
 # ── Look-ahead prefetch ───────────────────────────────────────
 # Tracks submission order so we can find the next queued job
 job_order = []           # [(job_id, item), …] in submission order
@@ -54,27 +74,50 @@ prefetch_active = set()  # job_ids currently being prefetched
 prefetch_lock = threading.Lock()
 
 
-# ─── Stats ────────────────────────────────────────────────────
+# ─── Stats (in-memory cache — flushed async, no disk I/O on hot path) ────────
 stats_lock = threading.Lock()
+_stats_cache = None   # loaded lazily on first access
+_stats_dirty = False  # True when cache differs from disk
 
-def load_stats():
+def _load_stats_from_disk():
     try:
         with open(STATS_FILE) as f:
             return json.load(f)
     except Exception:
         return {"songs_processed": 0, "total_time_seconds": 0, "jobs_count": 0}
 
-def increment_stats(elapsed_seconds):
+def _flush_stats_to_disk():
+    """Write cached stats to disk. Called from background thread."""
+    global _stats_dirty
     with stats_lock:
-        s = load_stats()
-        s["songs_processed"] = s.get("songs_processed", 0) + 1
-        s["total_time_seconds"] = s.get("total_time_seconds", 0) + elapsed_seconds
-        s["jobs_count"] = s.get("jobs_count", 0) + 1
-        try:
-            with open(STATS_FILE, "w") as f:
-                json.dump(s, f)
-        except Exception:
-            pass
+        if not _stats_dirty or _stats_cache is None:
+            return
+        data = dict(_stats_cache)
+        _stats_dirty = False
+    try:
+        with open(STATS_FILE, "w") as f:
+            json.dump(data, f)
+    except Exception:
+        pass
+
+def load_stats():
+    global _stats_cache
+    with stats_lock:
+        if _stats_cache is None:
+            _stats_cache = _load_stats_from_disk()
+        return dict(_stats_cache)
+
+def increment_stats(elapsed_seconds):
+    global _stats_cache, _stats_dirty
+    with stats_lock:
+        if _stats_cache is None:
+            _stats_cache = _load_stats_from_disk()
+        _stats_cache["songs_processed"] = _stats_cache.get("songs_processed", 0) + 1
+        _stats_cache["total_time_seconds"] = _stats_cache.get("total_time_seconds", 0) + elapsed_seconds
+        _stats_cache["jobs_count"] = _stats_cache.get("jobs_count", 0) + 1
+        _stats_dirty = True
+    # Flush async — never block the processing thread on disk I/O
+    threading.Thread(target=_flush_stats_to_disk, daemon=True).start()
 
 @app.route("/cancel/<job_id>", methods=["POST"])
 def cancel_job(job_id):
@@ -212,12 +255,29 @@ def resolve_youtube(url, url_type):
 
 MAX_SONGS_PER_BATCH = 400
 
+def _dedup_items(items):
+    """Remove exact/near-duplicate songs before queuing. O(n) — hash-based.
+    Normalises: lowercase, strip non-alphanumeric (keeps Arabic Unicode).
+    """
+    def _norm(s):
+        return re.sub(r'[^\w\u0600-\u06ff]', '', (s or '').lower())
+    seen = set()
+    result = []
+    for item in items:
+        key = _norm(item.get('title', '')) + '|' + _norm(item.get('artist', ''))
+        if key not in seen:
+            seen.add(key)
+            result.append(item)
+    return result
+
 @app.route("/process", methods=["POST"])
 def process():
     data = request.get_json()
     items = (data or {}).get("items", [])
     if not items:
         return jsonify({"error": "No items provided"}), 400
+    # Server-side deduplication — O(n) safety net
+    items = _dedup_items(items)
     if len(items) > MAX_SONGS_PER_BATCH:
         return jsonify({"error": f"Too many songs. Maximum is {MAX_SONGS_PER_BATCH} per batch."}), 400
 
@@ -589,11 +649,8 @@ def process_item(job_id, item):
         safe_title = sanitize_filename(title)
         mp3_path = job_output_dir / f"{safe_title}.mp3"
 
-        # Kick off thumbnail download in a background thread so it overlaps
-        # with the ffmpeg conversion — both finish around the same time.
-        thumb_future = concurrent.futures.ThreadPoolExecutor(max_workers=1).submit(
-            _fetch_cover, item.get("thumbnail", "")
-        )
+        # Kick off thumbnail download via shared pool — overlaps with ffmpeg conversion.
+        thumb_future = _thumb_pool.submit(_fetch_cover, item.get("thumbnail", ""))
 
         # Direct ffmpeg call: WAV→MP3 or WAV→WAV copy based on quality
         if quality == "wav":
@@ -652,18 +709,8 @@ def process_item(job_id, item):
         # Register in auto-batch — must happen BEFORE deferred cleanup deletes the file
         _register_batch_song(job_id, str(output_path), title, file_ext)
 
-        # Cleanup runs 3600 s after job completes (extended so batch ZIP has time)
-        def _deferred_cleanup(jid, out_dir):
-            time.sleep(3600)
-            shutil.rmtree(str(out_dir), ignore_errors=True)
-            with jobs_lock:
-                jobs.pop(jid, None)
-
-        threading.Thread(
-            target=_deferred_cleanup,
-            args=(job_id, job_output_dir),
-            daemon=True,
-        ).start()
+        # Enqueue cleanup — single shared worker thread handles all jobs
+        _cleanup_queue.put((job_id, job_output_dir, 3600))
 
     except Exception as e:
         update_job(job_id, status="error", progress=0, error=str(e))
@@ -910,6 +957,9 @@ if __name__ == "__main__":
 
     for _ in range(MAX_WORKERS):
         threading.Thread(target=queue_worker, daemon=True).start()
+
+    # Single cleanup worker — replaces per-job deferred threads
+    threading.Thread(target=_cleanup_worker, daemon=True, name="cleanup").start()
 
     threading.Thread(target=cleanup_old_jobs, daemon=True).start()
 
