@@ -802,17 +802,57 @@
 
     /* ─── Duplicate song ─────────────────────── */
     .song-card.is-duplicate {
-      opacity: 0.45; cursor: default;
+      opacity: 0.5; cursor: default;
       border-style: dashed;
+      border-color: rgba(251,191,36,0.3);
     }
     .song-card.is-duplicate .song-checkbox { display: none; }
+    .song-card.is-duplicate .drag-handle { visibility: hidden; }
     .dup-badge {
       display: inline-block; font-size: 11px; font-weight: 600;
       background: rgba(251,191,36,0.15); color: #fbbf24;
       border: 1px solid rgba(251,191,36,0.3);
-      border-radius: 4px; padding: 1px 5px; margin-inline-start: 6px;
+      border-radius: 4px; padding: 1px 6px; margin-inline-start: 7px;
       vertical-align: middle; line-height: 1.6;
     }
+    .dup-of-line {
+      font-size: 11px; color: #fbbf24; opacity: 0.8;
+      margin-top: 3px; display: flex; align-items: center; gap: 4px;
+    }
+    .dup-of-line svg { flex-shrink: 0; opacity: 0.7; }
+
+    /* ─── Dup notice banner ──────────────────── */
+    #dupNotice { display:none; margin:10px 0 0; }
+    .dup-notice-box {
+      padding: 10px 14px; border-radius: 10px;
+      background: rgba(251,191,36,0.08);
+      border: 1px solid rgba(251,191,36,0.28);
+      color: #fbbf24; font-size: 13px;
+    }
+    .dup-notice-header {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 8px; font-weight: 600;
+    }
+    .dup-toggle-btn {
+      background: none; border: none; color: #fbbf24; font-size: 12px;
+      cursor: pointer; padding: 2px 6px; border-radius: 4px; white-space: nowrap;
+      opacity: 0.8; transition: opacity 0.15s;
+    }
+    .dup-toggle-btn:hover { opacity: 1; background: rgba(251,191,36,0.1); }
+    .dup-notice-list {
+      margin: 8px 0 0; display: none; flex-direction: column; gap: 5px;
+    }
+    .dup-notice-list.open { display: flex; }
+    .dup-notice-row {
+      display: flex; align-items: flex-start; gap: 6px;
+      font-size: 12px; font-weight: 400; color: rgba(251,191,36,0.85);
+      padding: 5px 8px; border-radius: 6px;
+      background: rgba(251,191,36,0.06);
+    }
+    .dup-notice-row-arrow { flex-shrink: 0; opacity: 0.5; margin-top: 2px; }
+    .dup-notice-dup { font-weight: 600; color: #fbbf24; }
+    .dup-notice-orig { opacity: 0.7; }
+    .dup-notice-sep { opacity: 0.4; margin: 0 2px; }
 
     /* ─── Guide Button ───────────────────────── */
     .guide-btn {
@@ -1839,13 +1879,47 @@ async function loadUrl() {
       data.playlist_name || (data.type === 'single' ? resolvedItems[0]?.title : T('playlist'));
     document.getElementById('playlistCount').textContent = T('tracks', resolvedItems.length);
 
-    // Show / hide dup notice
+    // Build rich dup notice
     const dupNotice = document.getElementById('dupNotice');
     const ar = currentLang === 'ar';
     if (dupCount > 0 && dupNotice) {
-      dupNotice.textContent = ar
-        ? `🔁 ${dupCount} ${dupCount === 1 ? 'أغنية مكررة' : 'أغاني مكررة'} — تم إلغاء تحديدها تلقائياً.`
-        : `🔁 ${dupCount} duplicate${dupCount !== 1 ? 's' : ''} detected — deselected automatically.`;
+      const dups = resolvedItems.filter(i => i._isDuplicate);
+      const headerText = ar
+        ? `🔁 ${dupCount} ${dupCount === 1 ? 'أغنية مكررة' : 'أغاني مكررة'} — تم إلغاء تحديدها تلقائياً`
+        : `🔁 ${dupCount} duplicate${dupCount !== 1 ? 's' : ''} detected — deselected automatically`;
+      const toggleLabel = ar ? '▾ عرض التفاصيل' : '▾ Show details';
+      const listId = 'dupList_' + Date.now();
+      const rows = dups.map(item => {
+        const origItem = resolvedItems[item._dupOfIdx];
+        const origTitle = escHtml(origItem ? (origItem.title || '—') : '—');
+        const origNum = item._dupOfIdx != null ? item._dupOfIdx + 1 : '?';
+        const dupTitle = escHtml(item.title || '—');
+        return ar
+          ? `<div class="dup-notice-row">
+               <span class="dup-notice-row-arrow">↳</span>
+               <span><span class="dup-notice-dup">${dupTitle}</span>
+               <span class="dup-notice-sep">—</span>
+               <span class="dup-notice-orig">نسخة من رقم ${origNum}: ${origTitle}</span></span>
+             </div>`
+          : `<div class="dup-notice-row">
+               <span class="dup-notice-row-arrow">↳</span>
+               <span><span class="dup-notice-dup">${dupTitle}</span>
+               <span class="dup-notice-sep">—</span>
+               <span class="dup-notice-orig">duplicate of #${origNum}: ${origTitle}</span></span>
+             </div>`;
+      }).join('');
+      dupNotice.innerHTML = `
+        <div class="dup-notice-box">
+          <div class="dup-notice-header">
+            <span>${headerText}</span>
+            <button class="dup-toggle-btn" onclick="
+              const el=document.getElementById('${listId}');
+              const open=el.classList.toggle('open');
+              this.textContent=open?(${JSON.stringify(ar?'▴ إخفاء':'▴ Hide')}):(${JSON.stringify(ar?'▾ عرض التفاصيل':'▾ Show details')});
+            ">${toggleLabel}</button>
+          </div>
+          <div class="dup-notice-list" id="${listId}">${rows}</div>
+        </div>`;
       dupNotice.style.display = '';
     } else if (dupNotice) {
       dupNotice.style.display = 'none';
@@ -1902,14 +1976,24 @@ function renderSongList() {
     card.dataset.id = item.id;
     card.draggable = !isDup;
     const dupBadge = isDup
-      ? `<span class="dup-badge">${currentLang === 'ar' ? '🔁 مكرر' : '🔁 Dup'}</span>`
+      ? `<span class="dup-badge">${currentLang === 'ar' ? '🔁 مكرر' : '🔁 Duplicate'}</span>`
       : '';
+    let dupOfLine = '';
+    if (isDup && item._dupOfIdx != null) {
+      const origItem = resolvedItems[item._dupOfIdx];
+      const origTitle = origItem ? escHtml(origItem.title || '') : '';
+      const origNum = item._dupOfIdx + 1;
+      dupOfLine = currentLang === 'ar'
+        ? `<div class="dup-of-line"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 17H7A5 5 0 0 1 7 7h2"/><path d="M15 7h2a5 5 0 0 1 0 10h-2"/><line x1="8" y1="12" x2="16" y2="12"/></svg>نسخة من رقم ${origNum}: ${origTitle}</div>`
+        : `<div class="dup-of-line"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 17H7A5 5 0 0 1 7 7h2"/><path d="M15 7h2a5 5 0 0 1 0 10h-2"/><line x1="8" y1="12" x2="16" y2="12"/></svg>duplicate of #${origNum}: ${origTitle}</div>`;
+    }
     card.innerHTML = `
       <div class="drag-handle" title="${T('drag.hint')}">⠿</div>
       ${thumbHtml(item.thumbnail, 'song-thumb', 'song-thumb-placeholder')}
       <div class="song-info">
         <div class="song-title">${escHtml(item.title)}${dupBadge}</div>
         <div class="song-meta">${escHtml(item.artist || '')}${item.artist && item.duration ? ' · ' : ''}${escHtml(item.duration || '')}</div>
+        ${dupOfLine}
       </div>
       <div class="song-checkbox">
         <svg viewBox="0 0 12 12"><polyline points="1.5 6 4.5 9 10.5 3" stroke="#000" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
