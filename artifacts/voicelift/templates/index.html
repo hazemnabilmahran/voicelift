@@ -1939,7 +1939,9 @@ async function loadUrl() {
 
 // ─── Deduplication helpers ────────────────────────────────────
 function normKey(s) {
-  return String(s || '').toLowerCase().replace(/[\s\W\u200b-\u200f\u202a-\u202e]+/g, '');
+  // Whitelist: keep latin letters, digits, and Arabic Unicode block.
+  // DO NOT use \W — it is ASCII-only in JS and incorrectly strips Arabic letters.
+  return String(s || '').toLowerCase().replace(/[^a-z0-9\u0600-\u06ff]/g, '');
 }
 function computeDuplicates(items) {
   const seen = new Map();
@@ -2345,12 +2347,31 @@ function startPolling(jobId) {
         progressArea.innerHTML = `
           <div class="progress-label" style="color:var(--accent);margin-bottom:8px">${T('vocals.ready')}</div>
           <img class="waveform-preview" id="wv-${jobId}" alt="Waveform">
-          <audio class="audio-preview" controls preload="none">
-            <source src="/download/${jobId}?preview=1" type="${audioMime}">
+          <audio class="audio-preview" controls id="aud-${jobId}">
+            <p>Your browser does not support audio playback.</p>
           </audio>
           <div class="job-actions">
             <button class="btn btn-download" onclick="downloadSong('${jobId}', ${JSON.stringify(dlFilename)})">${T('btn.download')}</button>
           </div>`;
+
+        // Load audio as a blob URL — bypasses Range-header proxy issues entirely.
+        // The browser gets a local blob:// URL it can always seek and measure duration on.
+        (async () => {
+          try {
+            const audioEl = document.getElementById('aud-' + jobId);
+            if (!audioEl) return;
+            const resp = await fetch('/download/' + jobId + '?preview=1');
+            if (!resp.ok) return;
+            const blob = await resp.blob();
+            const blobUrl = URL.createObjectURL(blob);
+            audioEl.src = blobUrl;
+            audioEl.load();
+            // Revoke after the element has a chance to buffer
+            audioEl.addEventListener('canplay', () => {
+              setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
+            }, { once: true });
+          } catch (_) {}
+        })();
 
         const wvImg = document.getElementById('wv-' + jobId);
         if (wvImg) {
