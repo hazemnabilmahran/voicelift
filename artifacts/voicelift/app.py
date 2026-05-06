@@ -1062,7 +1062,7 @@ def download_youtube(job_id, url, output_dir):
     cmd = [
         "yt-dlp",
         "--format",
-        "bestaudio/best",
+        "bestaudio[ext=m4a]/bestaudio/best",
         "--output",
         output_template,
         "--quiet",
