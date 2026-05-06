@@ -1054,12 +1054,16 @@ def download_youtube(job_id, url, output_dir):
     """Download audio via yt-dlp CLI subprocess so cancel can kill it."""
     output_template = str(output_dir / "%(title)s.%(ext)s")
 
-    # ── Cookies support ──────────────────────────────────────────────────────
-    # Place a cookies.txt file exported from your browser in the project root.
-    # yt-dlp will use it automatically to bypass YouTube authentication checks.
-    cookies_path = os.path.join(
-        os.path.dirname(os.path.abspath(__file__)), "cookies.txt"
-    )
+    import base64, tempfile
+
+    cookies_env = os.environ.get("YOUTUBE_COOKIES", "")
+    if cookies_env:
+        _cookies_tmp = tempfile.NamedTemporaryFile(delete=False, suffix=".txt")
+        _cookies_tmp.write(base64.b64decode(cookies_env))
+        _cookies_tmp.close()
+        cookies_path = _cookies_tmp.name
+    else:
+        cookies_path = ""
 
     cmd = [
         "yt-dlp",
