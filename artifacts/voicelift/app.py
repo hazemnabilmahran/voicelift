@@ -33,8 +33,8 @@ jobs = {}
 jobs_lock = threading.Lock()
 
 # Auto-batch state
-_batch_pending = []      # list of (job_id, output_path, title, file_ext)
-_batch_counter = 0       # how many batches saved so far
+_batch_pending = []  # list of (job_id, output_path, title, file_ext)
+_batch_counter = 0  # how many batches saved so far
 _batch_lock = threading.Lock()
 
 # Track running subprocess per job for cancel support
@@ -45,10 +45,13 @@ job_processes_lock = threading.Lock()
 job_queue = queue_module.Queue()
 
 # ── Global thread pool for thumbnail fetching (reused, not leaked) ────────────
-_thumb_pool = concurrent.futures.ThreadPoolExecutor(max_workers=6, thread_name_prefix="thumb")
+_thumb_pool = concurrent.futures.ThreadPoolExecutor(
+    max_workers=6, thread_name_prefix="thumb"
+)
 
 # ── Centralized deferred-cleanup queue — ONE thread, not one per job ──────────
 _cleanup_queue = queue_module.Queue()
+
 
 def _cleanup_worker():
     """Single long-running thread that handles all deferred file cleanup."""
@@ -64,20 +67,22 @@ def _cleanup_worker():
         finally:
             _cleanup_queue.task_done()
 
+
 # ── Look-ahead prefetch ───────────────────────────────────────
 # Tracks submission order so we can find the next queued job
-job_order = []           # [(job_id, item), …] in submission order
+job_order = []  # [(job_id, item), …] in submission order
 job_order_lock = threading.Lock()
 
-prefetch_cache = {}      # job_id -> audio_file_path (download done)
+prefetch_cache = {}  # job_id -> audio_file_path (download done)
 prefetch_active = set()  # job_ids currently being prefetched
 prefetch_lock = threading.Lock()
 
 
 # ─── Stats (in-memory cache — flushed async, no disk I/O on hot path) ────────
 stats_lock = threading.Lock()
-_stats_cache = None   # loaded lazily on first access
+_stats_cache = None  # loaded lazily on first access
 _stats_dirty = False  # True when cache differs from disk
+
 
 def _load_stats_from_disk():
     try:
@@ -85,6 +90,7 @@ def _load_stats_from_disk():
             return json.load(f)
     except Exception:
         return {"songs_processed": 0, "total_time_seconds": 0, "jobs_count": 0}
+
 
 def _flush_stats_to_disk():
     """Write cached stats to disk. Called from background thread."""
@@ -100,6 +106,7 @@ def _flush_stats_to_disk():
     except Exception:
         pass
 
+
 def load_stats():
     global _stats_cache
     with stats_lock:
@@ -107,17 +114,21 @@ def load_stats():
             _stats_cache = _load_stats_from_disk()
         return dict(_stats_cache)
 
+
 def increment_stats(elapsed_seconds):
     global _stats_cache, _stats_dirty
     with stats_lock:
         if _stats_cache is None:
             _stats_cache = _load_stats_from_disk()
         _stats_cache["songs_processed"] = _stats_cache.get("songs_processed", 0) + 1
-        _stats_cache["total_time_seconds"] = _stats_cache.get("total_time_seconds", 0) + elapsed_seconds
+        _stats_cache["total_time_seconds"] = (
+            _stats_cache.get("total_time_seconds", 0) + elapsed_seconds
+        )
         _stats_cache["jobs_count"] = _stats_cache.get("jobs_count", 0) + 1
         _stats_dirty = True
     # Flush async — never block the processing thread on disk I/O
     threading.Thread(target=_flush_stats_to_disk, daemon=True).start()
+
 
 @app.route("/cancel/<job_id>", methods=["POST"])
 def cancel_job(job_id):
@@ -141,11 +152,13 @@ def get_stats():
     s = load_stats()
     jobs_count = s.get("jobs_count", 0)
     avg_secs = (s.get("total_time_seconds", 0) / jobs_count) if jobs_count > 0 else 0
-    return jsonify({
-        "songs_processed": s.get("songs_processed", 0),
-        "avg_time_minutes": round(avg_secs / 60, 1),
-        "avg_time_seconds": int(avg_secs),
-    })
+    return jsonify(
+        {
+            "songs_processed": s.get("songs_processed", 0),
+            "avg_time_minutes": round(avg_secs / 60, 1),
+            "avg_time_seconds": int(avg_secs),
+        }
+    )
 
 
 # ─── Helpers ──────────────────────────────────────────────────
@@ -156,6 +169,7 @@ def detect_url_type(url):
         return "youtube_single"
     return None
 
+
 def format_duration(seconds):
     if not seconds:
         return "0:00"
@@ -165,14 +179,18 @@ def format_duration(seconds):
     except Exception:
         return "0:00"
 
+
 def sanitize_filename(name):
-    return re.sub(r'[<>:"/\\|?*]', '_', name)[:100]
+    return re.sub(r'[<>:"/\\|?*]', "_", name)[:100]
+
 
 def update_job(job_id, **kwargs):
     with jobs_lock:
         if job_id in jobs:
             # Never overwrite a cancelled job with a non-terminal status
-            if jobs[job_id].get("status") == "cancelled" and kwargs.get("status") not in ("cancelled", "error"):
+            if jobs[job_id].get("status") == "cancelled" and kwargs.get(
+                "status"
+            ) not in ("cancelled", "error"):
                 return
             jobs[job_id].update(kwargs)
 
@@ -182,6 +200,7 @@ def update_job(job_id, **kwargs):
 def index():
     return render_template("index.html")
 
+
 @app.route("/resolve", methods=["POST"])
 def resolve():
     data = request.get_json()
@@ -190,11 +209,14 @@ def resolve():
         return jsonify({"error": "No URL provided"}), 400
     url_type = detect_url_type(url)
     if not url_type:
-        return jsonify({"error": "Unsupported URL. Please use YouTube or YouTube Music links."}), 400
+        return jsonify(
+            {"error": "Unsupported URL. Please use YouTube or YouTube Music links."}
+        ), 400
     try:
         return resolve_youtube(url, url_type)
     except Exception as e:
         return jsonify({"error": f"Failed to load URL: {str(e)}"}), 500
+
 
 def resolve_youtube(url, url_type):
     ydl_opts = {
@@ -221,55 +243,67 @@ def resolve_youtube(url, url_type):
             thumb = entry.get("thumbnail") or (
                 f"https://i.ytimg.com/vi/{vid_id}/mqdefault.jpg" if vid_id else ""
             )
-            items.append({
-                "id": str(uuid.uuid4()),
-                "title": entry.get("title", "Unknown"),
-                "artist": entry.get("uploader") or entry.get("channel") or "",
-                "duration": format_duration(entry.get("duration", 0)),
-                "thumbnail": thumb,
-                "url": vid_url,
-                "source": "youtube",
-            })
-        return jsonify({
-            "type": "playlist",
-            "playlist_name": info.get("title", "YouTube Playlist"),
-            "items": items,
-        })
+            items.append(
+                {
+                    "id": str(uuid.uuid4()),
+                    "title": entry.get("title", "Unknown"),
+                    "artist": entry.get("uploader") or entry.get("channel") or "",
+                    "duration": format_duration(entry.get("duration", 0)),
+                    "thumbnail": thumb,
+                    "url": vid_url,
+                    "source": "youtube",
+                }
+            )
+        return jsonify(
+            {
+                "type": "playlist",
+                "playlist_name": info.get("title", "YouTube Playlist"),
+                "items": items,
+            }
+        )
     else:
         vid_id = info.get("id", "")
         thumb = info.get("thumbnail") or (
             f"https://i.ytimg.com/vi/{vid_id}/mqdefault.jpg" if vid_id else ""
         )
-        return jsonify({
-            "type": "single",
-            "items": [{
-                "id": str(uuid.uuid4()),
-                "title": info.get("title", "Unknown"),
-                "artist": info.get("uploader") or info.get("channel") or "",
-                "duration": format_duration(info.get("duration", 0)),
-                "thumbnail": thumb,
-                "url": url,
-                "source": "youtube",
-            }],
-        })
+        return jsonify(
+            {
+                "type": "single",
+                "items": [
+                    {
+                        "id": str(uuid.uuid4()),
+                        "title": info.get("title", "Unknown"),
+                        "artist": info.get("uploader") or info.get("channel") or "",
+                        "duration": format_duration(info.get("duration", 0)),
+                        "thumbnail": thumb,
+                        "url": url,
+                        "source": "youtube",
+                    }
+                ],
+            }
+        )
 
 
 MAX_SONGS_PER_BATCH = 400
+
 
 def _dedup_items(items):
     """Remove exact/near-duplicate songs before queuing. O(n) — hash-based.
     Normalises: lowercase, strip non-alphanumeric (keeps Arabic Unicode).
     """
+
     def _norm(s):
-        return re.sub(r'[^\w\u0600-\u06ff]', '', (s or '').lower())
+        return re.sub(r"[^\w\u0600-\u06ff]", "", (s or "").lower())
+
     seen = set()
     result = []
     for item in items:
-        key = _norm(item.get('title', '')) + '|' + _norm(item.get('artist', ''))
+        key = _norm(item.get("title", "")) + "|" + _norm(item.get("artist", ""))
         if key not in seen:
             seen.add(key)
             result.append(item)
     return result
+
 
 @app.route("/process", methods=["POST"])
 def process():
@@ -280,7 +314,9 @@ def process():
     # Server-side deduplication — O(n) safety net
     items = _dedup_items(items)
     if len(items) > MAX_SONGS_PER_BATCH:
-        return jsonify({"error": f"Too many songs. Maximum is {MAX_SONGS_PER_BATCH} per batch."}), 400
+        return jsonify(
+            {"error": f"Too many songs. Maximum is {MAX_SONGS_PER_BATCH} per batch."}
+        ), 400
 
     job_results = []
     for item in items:
@@ -304,6 +340,7 @@ def process():
 
     return jsonify({"jobs": job_results})
 
+
 @app.route("/status/<job_id>", methods=["GET"])
 def get_status(job_id):
     with jobs_lock:
@@ -316,11 +353,14 @@ def get_status(job_id):
                 if f.suffix in (".mp3", ".wav") and "_waveform" not in f.name:
                     return jsonify({"status": "done", "progress": 100, "error": None})
         return jsonify({"error": "Job not found"}), 404
-    return jsonify({
-        "status": job["status"],
-        "progress": job["progress"],
-        "error": job.get("error"),
-    })
+    return jsonify(
+        {
+            "status": job["status"],
+            "progress": job["progress"],
+            "error": job.get("error"),
+        }
+    )
+
 
 def _serve_audio_range(filepath, mimetype):
     """Serve an audio file with full HTTP Range support.
@@ -337,8 +377,8 @@ def _serve_audio_range(filepath, mimetype):
         byte_range = range_header.strip().replace("bytes=", "")
         parts = byte_range.split("-")
         start = int(parts[0]) if parts[0] else 0
-        end   = int(parts[1]) if len(parts) > 1 and parts[1] else file_size - 1
-        end   = min(end, file_size - 1)
+        end = int(parts[1]) if len(parts) > 1 and parts[1] else file_size - 1
+        end = min(end, file_size - 1)
         length = end - start + 1
 
         def generate_chunk():
@@ -357,10 +397,10 @@ def _serve_audio_range(filepath, mimetype):
             status=206,
             mimetype=mimetype,
             headers={
-                "Content-Range":  f"bytes {start}-{end}/{file_size}",
-                "Accept-Ranges":  "bytes",
+                "Content-Range": f"bytes {start}-{end}/{file_size}",
+                "Accept-Ranges": "bytes",
                 "Content-Length": str(length),
-                "Cache-Control":  "no-cache",
+                "Cache-Control": "no-cache",
             },
         )
     else:
@@ -379,9 +419,9 @@ def _serve_audio_range(filepath, mimetype):
             status=200,
             mimetype=mimetype,
             headers={
-                "Accept-Ranges":  "bytes",
+                "Accept-Ranges": "bytes",
                 "Content-Length": str(file_size),
-                "Cache-Control":  "no-cache",
+                "Cache-Control": "no-cache",
             },
         )
 
@@ -421,8 +461,9 @@ def download_file(job_id):
         # Range-aware streaming — required for <audio> duration + seeking
         return _serve_audio_range(output_file, mimetype)
 
-    return send_file(output_file, mimetype=mimetype,
-                     as_attachment=True, download_name=dl_name)
+    return send_file(
+        output_file, mimetype=mimetype, as_attachment=True, download_name=dl_name
+    )
 
 
 @app.route("/download-zip", methods=["GET", "POST"])
@@ -438,7 +479,7 @@ def download_zip():
         job_ids = (request.json or {}).get("job_ids", [])
 
     buf = io.BytesIO()
-    seen_names = {}   # handle duplicate titles gracefully
+    seen_names = {}  # handle duplicate titles gracefully
 
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_STORED) as zf:
         with jobs_lock:
@@ -474,8 +515,10 @@ def download_zip():
             zf.write(str(out_path), name)
 
     buf.seek(0)
-    if buf.getbuffer().nbytes <= 22:   # 22 bytes = empty ZIP end-of-central-directory
-        return jsonify({"error": "no_files", "message": "Files have expired or not found"}), 404
+    if buf.getbuffer().nbytes <= 22:  # 22 bytes = empty ZIP end-of-central-directory
+        return jsonify(
+            {"error": "no_files", "message": "Files have expired or not found"}
+        ), 404
     return send_file(
         buf,
         mimetype="application/zip",
@@ -492,25 +535,31 @@ def upload_file_route():
     filename = f.filename or "upload"
     ext = Path(filename).suffix.lower()
     if ext not in {".mp3", ".wav", ".m4a", ".ogg", ".flac"}:
-        return jsonify({"error": "Unsupported format. Use MP3, WAV, M4A, OGG, or FLAC."}), 400
+        return jsonify(
+            {"error": "Unsupported format. Use MP3, WAV, M4A, OGG, or FLAC."}
+        ), 400
     item_id = str(uuid.uuid4())
     upload_dir = INPUT_DIR / item_id
     upload_dir.mkdir(parents=True, exist_ok=True)
     save_path = upload_dir / f"upload{ext}"
     f.save(str(save_path))
     title = Path(filename).stem
-    return jsonify({
-        "type": "single",
-        "items": [{
-            "id": item_id,
-            "title": title,
-            "artist": "",
-            "duration": "",
-            "thumbnail": "",
-            "url": str(save_path),
-            "source": "local",
-        }],
-    })
+    return jsonify(
+        {
+            "type": "single",
+            "items": [
+                {
+                    "id": item_id,
+                    "title": title,
+                    "artist": "",
+                    "duration": "",
+                    "thumbnail": "",
+                    "url": str(save_path),
+                    "source": "local",
+                }
+            ],
+        }
+    )
 
 
 @app.route("/waveform/<job_id>", methods=["GET"])
@@ -533,20 +582,21 @@ def get_waveform(job_id):
 
 
 # ─── 2 parallel songs (htdemucs uses ~1.5 GB each, safe on 8 GB machines) ─────
-MAX_WORKERS    = 3
-_TOTAL_CPU     = os.cpu_count() or 4
+MAX_WORKERS = 3
+_TOTAL_CPU = os.cpu_count() or 4
 # -j controls RAM-expensive chunk parallelism inside Demucs → keep at 1
 # Torch threads: give each worker half the cores for actual compute speed
-_DEMUCS_J      = 1
+_DEMUCS_J = 1
 _TORCH_THREADS = max(1, _TOTAL_CPU // MAX_WORKERS)
 
 _DEMUCS_ENV = {
     **os.environ,
-    "OMP_NUM_THREADS":      str(_TORCH_THREADS),
-    "MKL_NUM_THREADS":      str(_TORCH_THREADS),
+    "OMP_NUM_THREADS": str(_TORCH_THREADS),
+    "MKL_NUM_THREADS": str(_TORCH_THREADS),
     "OPENBLAS_NUM_THREADS": str(_TORCH_THREADS),
-    "NUMEXPR_NUM_THREADS":  str(_TORCH_THREADS),
+    "NUMEXPR_NUM_THREADS": str(_TORCH_THREADS),
 }
+
 
 def queue_worker():
     while True:
@@ -558,13 +608,14 @@ def queue_worker():
         finally:
             job_queue.task_done()
 
+
 def _shm_dir(job_id):
     """Use RAM disk when enough space is available, else fall back to disk."""
     shm = Path(f"/dev/shm/vl_{job_id}")
     try:
         st = os.statvfs("/dev/shm")
         free_mb = (st.f_frsize * st.f_bavail) // (1024 * 1024)
-        if free_mb >= 500:          # mdx needs ~400-500 MB (lighter than mdx_extra)
+        if free_mb >= 500:  # mdx needs ~400-500 MB (lighter than mdx_extra)
             return shm
     except Exception:
         pass
@@ -579,7 +630,7 @@ def process_item(job_id, item):
 
     job_input_dir = INPUT_DIR / job_id
     job_output_dir = OUTPUT_DIR / job_id
-    demucs_out_dir = _shm_dir(job_id)   # RAM disk when space allows
+    demucs_out_dir = _shm_dir(job_id)  # RAM disk when space allows
     started_at = time.time()
 
     try:
@@ -628,7 +679,17 @@ def process_item(job_id, item):
         if not audio_file.lower().endswith(".wav"):
             wav_path = str(Path(audio_file).with_suffix(".wav"))
             subprocess.run(
-                ["ffmpeg", "-y", "-i", audio_file, "-ar", "44100", "-ac", "2", wav_path],
+                [
+                    "ffmpeg",
+                    "-y",
+                    "-i",
+                    audio_file,
+                    "-ar",
+                    "44100",
+                    "-ac",
+                    "2",
+                    wav_path,
+                ],
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
                 check=True,
@@ -656,12 +717,17 @@ def process_item(job_id, item):
 
         proc = subprocess.Popen(
             [
-                "python", "/home/runner/workspace/artifacts/voicelift/demucs_runner.py",
+                "python",
+                "/home/runner/workspace/artifacts/voicelift/demucs_runner.py",
                 "--two-stems=vocals",
-                "-n", "htdemucs",
-                "--overlap", "0.1",
-                "-j", str(_DEMUCS_J),
-                "-o", str(demucs_out_dir),
+                "-n",
+                "htdemucs",
+                "--overlap",
+                "0.1",
+                "-j",
+                str(_DEMUCS_J),
+                "-o",
+                str(demucs_out_dir),
                 str(audio_file),
             ],
             stdout=subprocess.DEVNULL,
@@ -679,9 +745,9 @@ def process_item(job_id, item):
         stderr_tail = []
         for line in proc.stderr:
             stderr_tail.append(line)
-            if len(stderr_tail) > 40:       # keep only last 40 lines
+            if len(stderr_tail) > 40:  # keep only last 40 lines
                 stderr_tail.pop(0)
-            m = re.search(r'(\d+)%', line)
+            m = re.search(r"(\d+)%", line)
             if m:
                 pct = int(m.group(1))
                 mapped = 45 + int(pct * (82 - 45) / 100)
@@ -730,8 +796,17 @@ def process_item(job_id, item):
             output_path = job_output_dir / f"{safe_title}.mp3"
             bitrate = "128k" if quality == "128k" else "320k"
             subprocess.run(
-                ["ffmpeg", "-y", "-i", str(vocals_wav),
-                 "-b:a", bitrate, "-f", "mp3", str(output_path)],
+                [
+                    "ffmpeg",
+                    "-y",
+                    "-i",
+                    str(vocals_wav),
+                    "-b:a",
+                    bitrate,
+                    "-f",
+                    "mp3",
+                    str(output_path),
+                ],
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
                 check=True,
@@ -758,10 +833,20 @@ def process_item(job_id, item):
         waveform_path = job_output_dir / f"{safe_title}_waveform.png"
         try:
             subprocess.run(
-                ["ffmpeg", "-y", "-i", str(output_path),
-                 "-filter_complex", "showwavespic=s=600x80:colors=#22c55e",
-                 "-frames:v", "1", str(waveform_path)],
-                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=30,
+                [
+                    "ffmpeg",
+                    "-y",
+                    "-i",
+                    str(output_path),
+                    "-filter_complex",
+                    "showwavespic=s=600x80:colors=#22c55e",
+                    "-frames:v",
+                    "1",
+                    str(waveform_path),
+                ],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                timeout=30,
             )
             if not waveform_path.exists():
                 waveform_path = None
@@ -772,9 +857,14 @@ def process_item(job_id, item):
         increment_stats(elapsed)
 
         file_ext = ".wav" if quality == "wav" else ".mp3"
-        update_job(job_id, status="done", progress=100, output_file=str(output_path),
-                   waveform_file=str(waveform_path) if waveform_path else None,
-                   file_ext=file_ext)
+        update_job(
+            job_id,
+            status="done",
+            progress=100,
+            output_file=str(output_path),
+            waveform_file=str(waveform_path) if waveform_path else None,
+            file_ext=file_ext,
+        )
 
         # Register in auto-batch — must happen BEFORE deferred cleanup deletes the file
         _register_batch_song(job_id, str(output_path), title, file_ext)
@@ -786,6 +876,7 @@ def process_item(job_id, item):
         update_job(job_id, status="error", progress=0, error=str(e))
         shutil.rmtree(str(job_input_dir), ignore_errors=True)
         shutil.rmtree(str(job_output_dir), ignore_errors=True)
+
 
 def _register_batch_song(job_id, output_path, title, file_ext):
     """Add a completed song to the pending batch. Flush to disk when BATCH_SIZE reached."""
@@ -810,7 +901,7 @@ def _flush_batch(force=False):
     seen_names = {}
     try:
         with zipfile.ZipFile(str(zip_path), "w", zipfile.ZIP_STORED) as zf:
-            for (jid, out_path, t, ext) in _batch_pending:
+            for jid, out_path, t, ext in _batch_pending:
                 p = Path(out_path)
                 if not p.exists():
                     continue
@@ -836,11 +927,13 @@ def list_batches():
         result = []
         for p in files:
             if p.suffix == ".zip":
-                result.append({
-                    "filename": p.name,
-                    "size_mb": round(p.stat().st_size / 1_048_576, 1),
-                    "created_at": int(p.stat().st_mtime),
-                })
+                result.append(
+                    {
+                        "filename": p.name,
+                        "size_mb": round(p.stat().st_size / 1_048_576, 1),
+                        "created_at": int(p.stat().st_mtime),
+                    }
+                )
         return jsonify({"batches": result})
     except Exception:
         return jsonify({"batches": []})
@@ -853,7 +946,9 @@ def download_batch(filename):
     p = BATCH_DIR / safe
     if not p.exists() or p.suffix != ".zip":
         return "Not found", 404
-    return send_file(str(p), mimetype="application/zip", as_attachment=True, download_name=safe)
+    return send_file(
+        str(p), mimetype="application/zip", as_attachment=True, download_name=safe
+    )
 
 
 @app.route("/flush-batch", methods=["POST"])
@@ -871,7 +966,9 @@ def _fetch_cover(thumbnail_url):
     if not thumbnail_url:
         return None, None
     try:
-        req = urllib.request.Request(thumbnail_url, headers={"User-Agent": "Mozilla/5.0"})
+        req = urllib.request.Request(
+            thumbnail_url, headers={"User-Agent": "Mozilla/5.0"}
+        )
         with urllib.request.urlopen(req, timeout=10) as r:
             data = r.read()
             ct = r.headers.get("Content-Type", "image/jpeg").split(";")[0].strip()
@@ -918,7 +1015,7 @@ def _prefetch_next(current_job_id):
     except ValueError:
         return
 
-    for next_jid, next_item in order_snapshot[idx + 1:]:
+    for next_jid, next_item in order_snapshot[idx + 1 :]:
         with jobs_lock:
             next_status = jobs.get(next_jid, {}).get("status")
         if next_status != "queued":
@@ -956,15 +1053,26 @@ def _prefetch_next(current_job_id):
 def download_youtube(job_id, url, output_dir):
     """Download audio via yt-dlp CLI subprocess so cancel can kill it."""
     output_template = str(output_dir / "%(title)s.%(ext)s")
+
+    # ── Cookies support ──────────────────────────────────────────────────────
+    # Place a cookies.txt file exported from your browser in the project root.
+    # yt-dlp will use it automatically to bypass YouTube authentication checks.
+    cookies_path = "/home/runner/workspace/cookies.txt"
+
     cmd = [
         "yt-dlp",
-        "--format", "bestaudio/best",
-        "--output", output_template,
+        "--format",
+        "bestaudio/best",
+        "--output",
+        output_template,
         "--quiet",
         "--no-warnings",
         "--extract-audio",
-        "--audio-format", "wav",
-        "--extractor-args", "youtube:player_client=android,web",
+        "--audio-format",
+        "wav",
+        "--extractor-args",
+        "youtube:player_client=android,web",
+        *(["--cookies", cookies_path] if os.path.exists(cookies_path) else []),
         url,
     ]
     proc = subprocess.Popen(
@@ -994,14 +1102,14 @@ def download_youtube(job_id, url, output_dir):
             return None
 
     if proc.returncode != 0:
-        raise Exception(f"yt-dlp failed (exit {proc.returncode}): {(stderr_out or '')[-300:]}")
+        raise Exception(
+            f"yt-dlp failed (exit {proc.returncode}): {(stderr_out or '')[-300:]}"
+        )
 
     for f in output_dir.iterdir():
         if f.suffix.lower() in (".wav", ".mp3", ".webm", ".m4a", ".opus", ".ogg"):
             return str(f)
     return None
-
-
 
 
 # ─── Cleanup thread ───────────────────────────────────────────
@@ -1011,7 +1119,11 @@ def cleanup_old_jobs():
             time.sleep(300)
             cutoff = time.time() - 3600
             with jobs_lock:
-                old_ids = [jid for jid, j in list(jobs.items()) if j.get("created_at", 0) < cutoff]
+                old_ids = [
+                    jid
+                    for jid, j in list(jobs.items())
+                    if j.get("created_at", 0) < cutoff
+                ]
             for jid in old_ids:
                 shutil.rmtree(str(INPUT_DIR / jid), ignore_errors=True)
                 shutil.rmtree(str(OUTPUT_DIR / jid), ignore_errors=True)
