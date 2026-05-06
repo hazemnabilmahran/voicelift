@@ -21,7 +21,7 @@ app = Flask(__name__)
 CORS(app)
 
 PORT = int(os.environ.get("PORT", 5000))
-BASE_DIR = Path("/tmp/stemsplit")
+BASE_DIR = Path("/tmp/voicelift")
 INPUT_DIR = BASE_DIR / "input"
 OUTPUT_DIR = BASE_DIR / "output"
 STATS_FILE = BASE_DIR / "stats.json"
