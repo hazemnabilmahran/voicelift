@@ -202,6 +202,7 @@ def resolve_youtube(url, url_type):
         "no_warnings": True,
         "extract_flat": "in_playlist",
         "skip_download": True,
+        "extractor_args": {"youtube": {"player_client": ["android", "web"]}},
     }
     with yt_dlp.YoutubeDL(ydl_opts) as ydl:
         info = ydl.extract_info(url, download=False)
@@ -963,6 +964,7 @@ def download_youtube(job_id, url, output_dir):
         "--no-warnings",
         "--extract-audio",
         "--audio-format", "wav",
+        "--extractor-args", "youtube:player_client=android,web",
         url,
     ]
     proc = subprocess.Popen(
