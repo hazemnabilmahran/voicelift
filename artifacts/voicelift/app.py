@@ -1057,7 +1057,9 @@ def download_youtube(job_id, url, output_dir):
     # ── Cookies support ──────────────────────────────────────────────────────
     # Place a cookies.txt file exported from your browser in the project root.
     # yt-dlp will use it automatically to bypass YouTube authentication checks.
-    cookies_path = "/home/runner/workspace/cookies.txt"
+    cookies_path = os.path.join(
+        os.path.dirname(os.path.abspath(__file__)), "../../cookies.txt"
+    )
 
     cmd = [
         "yt-dlp",
