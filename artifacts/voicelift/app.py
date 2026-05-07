@@ -1077,7 +1077,7 @@ def download_youtube(job_id, url, output_dir):
         "--audio-format",
         "wav",
         "--extractor-args",
-        "youtube:player_client=android,web",
+        "youtube:player_client=tv_embedded,android,web",
         *(["--cookies", cookies_path] if os.path.exists(cookies_path) else []),
         url,
     ]
@@ -1109,7 +1109,7 @@ def download_youtube(job_id, url, output_dir):
 
     if proc.returncode != 0:
         raise Exception(
-            f"yt-dlp failed (exit {proc.returncode}): {(stderr_out or '')[-300:]}"
+            f"yt-dlp failed (exit {proc.returncode}): {(stderr_out or '').strip()}"
         )
 
     for f in output_dir.iterdir():
